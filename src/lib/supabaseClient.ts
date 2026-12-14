@@ -5,7 +5,7 @@ const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undef
 const forceLocal = import.meta.env.VITE_USE_LOCAL_BACKEND === 'true';
 
 export const isLocalBackendMode =
-  forceLocal || !supabaseUrl || !supabaseAnonKey || supabaseUrl.trim() === '' || supabaseAnonKey.trim() === '';
+  import.meta.env.DEV && (forceLocal || !supabaseUrl || !supabaseAnonKey || supabaseUrl.trim() === '' || supabaseAnonKey.trim() === '');
 
 export const supabase: SupabaseClient | null =
   !isLocalBackendMode && supabaseUrl && supabaseAnonKey
