@@ -1,0 +1,194 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face {
+  font-family: 'Inter';
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/inter-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/inter-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-weight: 800;
+  font-display: swap;
+  src: url('/fonts/inter-latin-800-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-weight: 900;
+  font-display: swap;
+  src: url('/fonts/inter-latin-900-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Orbitron';
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/orbitron-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Orbitron';
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/orbitron-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Orbitron';
+  font-weight: 800;
+  font-display: swap;
+  src: url('/fonts/orbitron-latin-800-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Orbitron';
+  font-weight: 900;
+  font-display: swap;
+  src: url('/fonts/orbitron-latin-900-normal.woff2') format('woff2');
+}
+
+:root {
+  --bg-primary: #09090a;
+  --bg-secondary: #100d0b;
+  --bg-card: #191512;
+  --bg-elevated: #241c17;
+  --primary-orange: #ff8239;
+  --electric-orange: #ff5817;
+  --light-orange: #ffab69;
+  --golden-orange: #ff9959;
+  --text-primary: #fff4ea;
+  --text-secondary: #c8bdb5;
+  --border-color: rgba(255, 130, 57, 0.25);
+  --glow-color: rgba(255, 130, 57, 0.35);
+
+  --font-heading: 'Orbitron', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+  --font-code: 'JetBrains Mono', monospace;
+
+  --shadow-card: 0 18px 42px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 171, 105, 0.08);
+  --shadow-glow: 0 0 26px rgba(255, 130, 57, 0.35);
+  --grad-orange: linear-gradient(110deg, #ffdfc3 0%, #ffab69 42%, #ff7a2f 75%, #ff5817 100%);
+  --grad-btn: linear-gradient(110deg, #ffc59c 0%, #ff8239 50%, #ff5817 100%);
+  --grad-card: linear-gradient(145deg, rgba(36, 28, 23, 0.85) 0%, rgba(25, 21, 18, 0.92) 60%, rgba(16, 13, 11, 0.96) 100%);
+}
+
+html {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  overflow-x: hidden;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+.font-heading {
+  font-family: var(--font-heading);
+}
+
+.text-gradient-orange {
+  background: var(--grad-orange);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.arena-atmosphere {
+  background:
+    radial-gradient(ellipse at 78% 42%, rgba(255, 130, 57, 0.16), transparent 46%),
+    radial-gradient(ellipse at 14% 86%, rgba(255, 171, 105, 0.1), transparent 55%),
+    var(--bg-primary);
+}
+
+.arena-grid-floor {
+  background-image:
+    linear-gradient(to right, rgba(255, 130, 57, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 130, 57, 0.07) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.cyber-card {
+  position: relative;
+  background: var(--grad-card);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: blur(14px);
+}
+
+.cyber-card-glow {
+  border-color: rgba(255, 130, 57, 0.5);
+  box-shadow: var(--shadow-card), 0 0 28px rgba(255, 130, 57, 0.18);
+}
+
+.cyber-input {
+  background-color: #09090a;
+  border: 1px solid rgba(255, 130, 57, 0.28);
+  color: var(--text-primary);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.cyber-input::placeholder {
+  color: rgba(200, 189, 181, 0.45);
+}
+
+.cyber-input:focus {
+  outline: none;
+  border-color: var(--primary-orange);
+  box-shadow: 0 0 0 3px rgba(255, 130, 57, 0.18), 0 0 18px rgba(255, 130, 57, 0.22);
+}
+
+@keyframes shakeError {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+
+.animate-shake {
+  animation: shakeError 0.42s ease-in-out;
+}
+
+@keyframes energySweep {
+  0% { transform: translateX(-100%); opacity: 0.4; }
+  50% { opacity: 1; }
+  100% { transform: translateX(100%); opacity: 0; }
+}
+
+.animate-energy-sweep {
+  animation: energySweep 0.45s ease-out forwards;
+}
+
+/* Custom Orange Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #09090a;
+}
+::-webkit-scrollbar-thumb {
+  background: #2e241d;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 130, 57, 0.2);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #ff8239;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

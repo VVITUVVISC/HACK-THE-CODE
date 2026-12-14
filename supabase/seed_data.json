@@ -1,0 +1,711 @@
+{
+  "event": {
+    "slug": "hack-the-code-2026",
+    "name": "HACK THE CODE",
+    "organization": "VVISC",
+    "category": "Intramurals — Technical Event",
+    "tagline": "Find the clues. Crack the code. Unlock the treasure.",
+    "secondary_tagline": "Three rounds. Two clues. One final challenge.",
+    "description": "Hack the Code is a technical event organized by VVISC as part of the VVIT University Intramurals, encouraging students to explore programming, logical reasoning and problem-solving through an interactive digital treasure hunt in C, Java, or Python.",
+    "event_date": "2026-12-15",
+    "event_time": "10:00 AM IST",
+    "timezone": "Asia/Kolkata",
+    "venue": "VVIT Innovation & Coding Lab",
+    "required_equipment": "Bring your own laptop (BYOL)",
+    "programming_language": "C / Java / Python",
+    "participation_mode": "Individual"
+  },
+  "default_rules": [
+    "Participants must register before starting and choose their programming language (C, Java, or Python).",
+    "One wrong submission ends your hunt. Check your answer carefully. Run Code and Hint do not count as submissions.",
+    "All three rounds must be completed sequentially; skipping rounds is blocked on the server.",
+    "The selected language is locked permanently once Begin the Hunt is clicked.",
+    "The 15-minute server-controlled countdown timer continues across page refreshes and reconnects.",
+    "Participants receive one attempt by default; only an organizer may grant an audited reset.",
+    "Final debugging solutions are verified against hidden test cases — hardcoded outputs fail.",
+    "Eliminated participants are removed from winning positions and the public leaderboard.",
+    "Organizer decisions are final."
+  ],
+  "default_faqs": [
+    {
+      "q": "What is Hack the Code?",
+      "a": "Hack the Code is VVISC & VVIT University's flagship Intramurals technical treasure hunt. Round 1 reveals the exact line number of a bug, Round 2 reveals the operator and remainder or target value needed to repair it, and Round 3 challenges you to debug live code in C, Java, or Python."
+    },
+    {
+      "q": "What happens if I submit one wrong answer?",
+      "a": "Under the single-attempt elimination rule, your first confirmed wrong submission in any round immediately ends your participation (HUNT OVER — ELIMINATED). Run Code previews and Hint dialogs do not count as official submissions."
+    },
+    {
+      "q": "Can I change my programming language?",
+      "a": "You can freely choose or switch between C, Java, and Python before clicking Begin the Hunt. Once your countdown timer starts, your chosen language is locked permanently for that attempt."
+    },
+    {
+      "q": "What happens when the timer ends?",
+      "a": "When the server-controlled countdown reaches 00:00, further submissions are disabled, completed rounds and earned points are saved, and your status becomes Time Expired."
+    },
+    {
+      "q": "Can I use hints?",
+      "a": "Yes! Opening the Hint confirmation dialog lets you spend 10 points (configurable) for a directional clue without revealing the answer. Using a hint never eliminates you."
+    },
+    {
+      "q": "How are winners selected?",
+      "a": "Only non-eliminated finishers and eligible active/timed-out attempts appear on the leaderboard. Rankings prioritize: (1) Highest score, (2) Rounds completed, (3) Fastest completion time, and (4) Fewest hints used."
+    },
+    {
+      "q": "What should I bring?",
+      "a": "Bring your own charged laptop, a valid college ID, and verify your answers twice before clicking Confirm submission."
+    }
+  ],
+  "question_sets": [
+    {
+      "code": "SET_A",
+      "name": "Set 01 — The Modulo Vault",
+      "difficulty": "easy",
+      "description": "Trace sequential robot coordinates, isolate the remainder operator and offset, and repair the encrypted character scanner.",
+      "round1": {
+        "title": "Decode the Security Robot Path",
+        "description": "A security robot starts at position 2.\n\nDuring its first movement, it moves forward by 3 positions.\nDuring its second movement, it doubles its current position.\nFinally, it moves backward by 3 positions.\n\nWhat is its final position? This reveals the faulty line number in Round 3.",
+        "puzzle_payload": { "type": "logic_steps", "badge": "POS: 2 -> +3 -> ×2 -> -3" },
+        "answer_type": "number",
+        "correct_answer": "7",
+        "accepted_alternatives": ["7", "seven", "line 7"],
+        "hint_text": "Apply each operation sequentially to the result of the previous step: start at 2, add 3, multiply by 2, then subtract 3.",
+        "clue_title": "CLUE 01 UNLOCKED",
+        "clue_text": "Investigate Line Number 7",
+        "explanation": "2 + 3 = 5, 5 × 2 = 10, 10 - 3 = 7."
+      },
+      "round2": {
+        "title": "The Storage Box Sequence",
+        "description": "A robot is inspecting numbered storage boxes.\n\nThe robot selects boxes with the following index numbers:\n\n2, 5, 8, 11, 14, 17\n\nEvery selected index follows the same mathematical condition.\nIdentify the programming operator and the required remainder.",
+        "puzzle_payload": {
+          "type": "dual_concept",
+          "badge": "2, 5, 8, 11, 14, 17",
+          "operator_label": "Operator",
+          "second_label": "Required Remainder",
+          "operator_placeholder": "e.g. % or Modulo",
+          "second_placeholder": "e.g. 2"
+        },
+        "answer_type": "dual",
+        "correct_answer": "%",
+        "operator_answers": ["%", "modulo", "modulus", "modulo operator", "modulus operator", "remainder", "remainder operator", "mod"],
+        "remainder_answers": ["2", "two"],
+        "accepted_alternatives": ["%", "modulo", "modulus", "modulo operator", "remainder operator"],
+        "hint_text": "Observe what remains when each selected index is divided by the gap (3) between consecutive numbers.",
+        "clue_title": "CLUE 02 UNLOCKED",
+        "clue_text": "Use the Modulo Operator (%) with remainder 2",
+        "explanation": "Each selected index leaves remainder 2 when divided by 3 (i % 3 == 2)."
+      },
+      "round3": {
+        "title": "Unlock the Encrypted Sequence",
+        "description": "A robotic security system stores a secret treasure word inside an encrypted sequence of characters.\n\nOnly every third character, beginning with index 2 (the third character), belongs to the treasure word.\n\nUse both collected clues to repair the faulty expression, run your code, and extract the secret treasure word.",
+        "target_line_number": 7,
+        "expected_output": "GOLD",
+        "hint_text": "Inspect Line 7. Replace integer division (/ or //) with modulo (%) so every index leaving remainder 2 modulo 3 is selected.",
+        "variants": {
+          "c": {
+            "initial_code": "#include <stdio.h>\nint main(void) {\n    char data[] = \"AXGBYOCZLDWD\";\n    int i;\n    int length = sizeof(data) - 1;\n    for (i = 0; i < length; i++) {\n        if (i / 2 == 2) {\n            printf(\"%c\", data[i]);\n        }\n    }\n    return 0;\n}",
+            "corrected_code": "#include <stdio.h>\nint main(void) {\n    char data[] = \"AXGBYOCZLDWD\";\n    int i;\n    int length = sizeof(data) - 1;\n    for (i = 0; i < length; i++) {\n        if (i % 3 == 2) {\n            printf(\"%c\", data[i]);\n        }\n    }\n    return 0;\n}"
+          },
+          "java": {
+            "initial_code": "public class Main {\n    public static void main(String[] args) {\n        String data = \"AXGBYOCZLDWD\";\n        int length = data.length();\n        String result = \"\";\n        for (int i = 0; i < length; i++) {\n            if (i / 2 == 2) {\n                result += data.charAt(i);\n            }\n        }\n        System.out.println(result);\n    }\n}",
+            "corrected_code": "public class Main {\n    public static void main(String[] args) {\n        String data = \"AXGBYOCZLDWD\";\n        int length = data.length();\n        String result = \"\";\n        for (int i = 0; i < length; i++) {\n            if (i % 3 == 2) {\n                result += data.charAt(i);\n            }\n        }\n        System.out.println(result);\n    }\n}"
+          },
+          "python": {
+            "initial_code": "def unlock_treasure():\n    data = \"AXGBYOCZLDWD\"\n    result = \"\"\n    length = len(data)\n    for i in range(length):\n        character = data[i]\n        if i // 2 == 2:\n            result += character\n    print(result)\n\nunlock_treasure()",
+            "corrected_code": "def unlock_treasure():\n    data = \"AXGBYOCZLDWD\"\n    result = \"\"\n    length = len(data)\n    for i in range(length):\n        character = data[i]\n        if i % 3 == 2:\n            result += character\n    print(result)\n\nunlock_treasure()"
+          }
+        },
+        "hidden_test_cases": [
+          { "inputs": { "data": "AXGBYOCZLDWD" }, "expected_output": "GOLD" },
+          { "inputs": { "data": "XXCXXOXXIXNN" }, "expected_output": "COIN" },
+          { "inputs": { "data": "AAKAAEAAYAAS" }, "expected_output": "KEYS" }
+        ]
+      }
+    },
+    {
+      "code": "SET_B",
+      "name": "Set 02 — The Parity Gatekeeper",
+      "difficulty": "easy",
+      "description": "Compute a multi-step arithmetic coordinate, isolate odd parity values, and repair the vault scanner.",
+      "round1": {
+        "title": "Calculate the Sentry Coordinate",
+        "description": "Start with sentry register 3.\n\nStep 1: Add 4 to the register.\nStep 2: Multiply the result by 2.\nStep 3: Subtract 5.\n\nWhat number does the sentry register hold?",
+        "puzzle_payload": { "type": "logic_steps", "badge": "REG: 3 -> +4 -> ×2 -> -5" },
+        "answer_type": "number",
+        "correct_answer": "9",
+        "accepted_alternatives": ["9", "nine", "line 9"],
+        "hint_text": "Execute step-by-step from left to right: (3 + 4) first, then double, then subtract 5.",
+        "clue_title": "CLUE 01 UNLOCKED",
+        "clue_text": "Investigate Line Number 9",
+        "explanation": "((3 + 4) × 2) - 5 = 14 - 5 = 9."
+      },
+      "round2": {
+        "title": "Odd Parity Filter",
+        "description": "A parity scanner must accept only odd numbers (3, 7, 11, 19) and reject even numbers.\n\nIdentify the modulo operator and the exact remainder produced when any odd positive integer is divided by 2.",
+        "puzzle_payload": {
+          "type": "dual_concept",
+          "badge": "ACCEPT: 3, 7, 11, 19",
+          "operator_label": "Operator",
+          "second_label": "Required Remainder",
+          "operator_placeholder": "e.g. % or Modulo",
+          "second_placeholder": "e.g. 1"
+        },
+        "answer_type": "dual",
+        "correct_answer": "%",
+        "operator_answers": ["%", "modulo", "modulus", "modulo operator", "modulus operator", "remainder", "remainder operator", "mod"],
+        "remainder_answers": ["1", "one"],
+        "accepted_alternatives": ["%", "modulo", "modulus", "mod"],
+        "hint_text": "Odd integers are never evenly divisible by 2; they always leave the same small remainder.",
+        "clue_title": "CLUE 02 UNLOCKED",
+        "clue_text": "Use Modulo (%) with remainder 1",
+        "explanation": "Odd positive integers satisfy val % 2 == 1."
+      },
+      "round3": {
+        "title": "Repair the Parity Scanner",
+        "description": "The vault scanner loops over telemetry codes paired with letters in `vault`. Only positions whose `codes` value is ODD belong to the secret word.\n\nRepair the buggy parity check on Line 9 so the program outputs the hidden word.",
+        "target_line_number": 9,
+        "expected_output": "RUBY",
+        "hint_text": "Line 9 currently filters for remainder 0 (even codes). Change the target remainder to 1 so only odd codes pass.",
+        "variants": {
+          "c": {
+            "initial_code": "#include <stdio.h>\nint main(void) {\n    int codes[] = {10, 3, 14, 7, 22, 11, 8, 19};\n    char vault[] = \"ARXUZBQY\";\n    int limit = sizeof(codes) / sizeof(codes[0]);\n    int idx = 0;\n    while (idx < limit) {\n        int val = codes[idx];\n        if (val % 2 == 0) {\n            printf(\"%c\", vault[idx]);\n        }\n        idx++;\n    }\n    return 0;\n}",
+            "corrected_code": "#include <stdio.h>\nint main(void) {\n    int codes[] = {10, 3, 14, 7, 22, 11, 8, 19};\n    char vault[] = \"ARXUZBQY\";\n    int limit = sizeof(codes) / sizeof(codes[0]);\n    int idx = 0;\n    while (idx < limit) {\n        int val = codes[idx];\n        if (val % 2 == 1) {\n            printf(\"%c\", vault[idx]);\n        }\n        idx++;\n    }\n    return 0;\n}"
+          },
+          "java": {
+            "initial_code": "public class Main {\n    public static void main(String[] args) {\n        int[] codes = {10, 3, 14, 7, 22, 11, 8, 19};\n        String vault = \"ARXUZBQY\";\n        String token = \"\";\n        int idx = 0;\n        while (idx < codes.length) {\n            int val = codes[idx];\n            if (val % 2 == 0) {\n                token += vault.charAt(idx);\n            }\n            idx++;\n        }\n        System.out.println(token);\n    }\n}",
+            "corrected_code": "public class Main {\n    public static void main(String[] args) {\n        int[] codes = {10, 3, 14, 7, 22, 11, 8, 19};\n        String vault = \"ARXUZBQY\";\n        String token = \"\";\n        int idx = 0;\n        while (idx < codes.length) {\n            int val = codes[idx];\n            if (val % 2 == 1) {\n                token += vault.charAt(idx);\n            }\n            idx++;\n        }\n        System.out.println(token);\n    }\n}"
+          },
+          "python": {
+            "initial_code": "def scan_vault():\n    codes = [10, 3, 14, 7, 22, 11, 8, 19]\n    vault = \"ARXUZBQY\"\n    token = \"\"\n    limit = len(codes)\n    idx = 0\n    while idx < limit:\n        val = codes[idx]\n        if val % 2 == 0:\n            token += vault[idx]\n        idx += 1\n    print(token)\n\nscan_vault()",
+            "corrected_code": "def scan_vault():\n    codes = [10, 3, 14, 7, 22, 11, 8, 19]\n    vault = \"ARXUZBQY\"\n    token = \"\"\n    limit = len(codes)\n    idx = 0\n    while idx < limit:\n        val = codes[idx]\n        if val % 2 == 1:\n            token += vault[idx]\n        idx += 1\n    print(token)\n\nscan_vault()"
+          }
+        },
+        "hidden_test_cases": [
+          { "inputs": { "codes": [10, 3, 14, 7, 22, 11, 8, 19], "vault": "ARXUZBQY" }, "expected_output": "RUBY" },
+          { "inputs": { "codes": [5, 2, 9, 4, 13, 6, 17, 8], "vault": "MXIXNXTD" }, "expected_output": "MINT" },
+          { "inputs": { "codes": [2, 4, 1, 3, 6, 5, 7, 8], "vault": "ZXDAWTAB" }, "expected_output": "DATA" }
+        ]
+      }
+    },
+    {
+      "code": "SET_C",
+      "name": "Set 03 — The Divisibility Cipher",
+      "difficulty": "easy",
+      "description": "Decode a shifted 4-bit address, verify exact multiple-of-4 divisibility, and unlock the ciphered token.",
+      "round1": {
+        "title": "Decode the Shifted Address",
+        "description": "Convert the 4-bit binary number 1011 into decimal, then subtract 1 to find the target line number.",
+        "puzzle_payload": { "type": "binary_tiles", "tiles": ["1", "0", "1", "1"] },
+        "answer_type": "number",
+        "correct_answer": "10",
+        "accepted_alternatives": ["10", "ten", "line 10"],
+        "hint_text": "8 + 0 + 2 + 1 gives the binary value first. Remember to subtract 1 afterwards.",
+        "clue_title": "CLUE 01 UNLOCKED",
+        "clue_text": "Investigate Line Number 10",
+        "explanation": "1011 in binary equals 11, and 11 - 1 = 10."
+      },
+      "round2": {
+        "title": "Multiple of Four Check",
+        "description": "A filter accepts numbers that are exact multiples of 4 (such as 4, 8, 12, 16).\n\nIdentify the programming operator and the exact remainder required when dividing by 4.",
+        "puzzle_payload": {
+          "type": "dual_concept",
+          "badge": "4, 8, 12, 16",
+          "operator_label": "Operator",
+          "second_label": "Required Remainder",
+          "operator_placeholder": "e.g. % or Modulo",
+          "second_placeholder": "e.g. 0"
+        },
+        "answer_type": "dual",
+        "correct_answer": "%",
+        "operator_answers": ["%", "modulo", "modulus", "modulo operator", "modulus operator", "remainder", "remainder operator", "mod"],
+        "remainder_answers": ["0", "zero"],
+        "accepted_alternatives": ["%", "modulo", "modulus", "mod"],
+        "hint_text": "When one integer divides another evenly with nothing left over, the remainder is zero.",
+        "clue_title": "CLUE 02 UNLOCKED",
+        "clue_text": "Use Modulo (%) with remainder 0",
+        "explanation": "Exact divisibility by 4 satisfies current % 4 == 0."
+      },
+      "round3": {
+        "title": "Fix the Divisibility Decoder",
+        "description": "Only elements in `nums` that are evenly divisible by `divisor` (4) map to valid treasure letters in `letters`.\n\nFix the division mistake on Line 10 to recover the hidden word.",
+        "target_line_number": 10,
+        "expected_output": "JAVA",
+        "hint_text": "Line 10 compares the integer quotient against 1 instead of checking the remainder against 0.",
+        "variants": {
+          "c": {
+            "initial_code": "#include <stdio.h>\nint main(void) {\n    int nums[] = {4, 7, 8, 10, 12, 15, 16};\n    char letters[] = \"JXAIVBA\";\n    int count = sizeof(nums) / sizeof(nums[0]);\n    int i;\n    for (i = 0; i < count; i++) {\n        int current = nums[i];\n        int divisor = 4;\n        if (current / divisor == 1) {\n            printf(\"%c\", letters[i]);\n        }\n    }\n    return 0;\n}",
+            "corrected_code": "#include <stdio.h>\nint main(void) {\n    int nums[] = {4, 7, 8, 10, 12, 15, 16};\n    char letters[] = \"JXAIVBA\";\n    int count = sizeof(nums) / sizeof(nums[0]);\n    int i;\n    for (i = 0; i < count; i++) {\n        int current = nums[i];\n        int divisor = 4;\n        if (current % divisor == 0) {\n            printf(\"%c\", letters[i]);\n        }\n    }\n    return 0;\n}"
+          },
+          "java": {
+            "initial_code": "public class Main {\n    public static void main(String[] args) {\n        int[] nums = {4, 7, 8, 10, 12, 15, 16};\n        String letters = \"JXAIVBA\";\n        String key = \"\";\n        int divisor = 4;\n        for (int i = 0; i < nums.length; i++) {\n            int current = nums[i];\n            int step = i;\n            if (current / divisor == 1) {\n                key += letters.charAt(step);\n            }\n        }\n        System.out.println(key);\n    }\n}",
+            "corrected_code": "public class Main {\n    public static void main(String[] args) {\n        int[] nums = {4, 7, 8, 10, 12, 15, 16};\n        String letters = \"JXAIVBA\";\n        String key = \"\";\n        int divisor = 4;\n        for (int i = 0; i < nums.length; i++) {\n            int current = nums[i];\n            int step = i;\n            if (current % divisor == 0) {\n                key += letters.charAt(step);\n            }\n        }\n        System.out.println(key);\n    }\n}"
+          },
+          "python": {
+            "initial_code": "def decode_cipher():\n    nums = [4, 7, 8, 10, 12, 15, 16]\n    letters = \"JXAIVBA\"\n    key = \"\"\n    divisor = 4\n    total = len(nums)\n    for i in range(total):\n        current = nums[i]\n        ch = letters[i]\n        if current // divisor == 1:\n            key += ch\n    print(key)\n\ndecode_cipher()",
+            "corrected_code": "def decode_cipher():\n    nums = [4, 7, 8, 10, 12, 15, 16]\n    letters = \"JXAIVBA\"\n    key = \"\"\n    divisor = 4\n    total = len(nums)\n    for i in range(total):\n        current = nums[i]\n        ch = letters[i]\n        if current % divisor == 0:\n            key += ch\n    print(key)\n\ndecode_cipher()"
+          }
+        },
+        "hidden_test_cases": [
+          { "inputs": { "nums": [4, 7, 8, 10, 12, 15, 16], "letters": "JXAIVBA" }, "expected_output": "JAVA" },
+          { "inputs": { "nums": [8, 16, 3, 20, 5, 24, 9], "letters": "COXDZEB" }, "expected_output": "CODE" },
+          { "inputs": { "nums": [1, 12, 2, 16, 3, 20, 24], "letters": "XBAYZTE" }, "expected_output": "BYTE" }
+        ]
+      }
+    },
+    {
+      "code": "SET_D",
+      "name": "Set 04 — Nested Grid Beacon",
+      "difficulty": "medium",
+      "description": "Compute a loop sum threshold, locate diagonal modulo cells in a 4×4 matrix, and repair the grid beacon.",
+      "round1": {
+        "title": "Diagonal Beacon Offset",
+        "description": "Sum all odd numbers strictly between 0 and 6 (that is 1 + 3 + 5), then add 2 to determine the target line number.",
+        "puzzle_payload": { "type": "logic_steps", "badge": "SUM(1, 3, 5) + 2" },
+        "answer_type": "number",
+        "correct_answer": "11",
+        "accepted_alternatives": ["11", "eleven", "line 11"],
+        "hint_text": "1 + 3 + 5 = 9. Don't forget to add 2 afterward.",
+        "clue_title": "CLUE 01 UNLOCKED",
+        "clue_text": "Investigate Line Number 11",
+        "explanation": "1 + 3 + 5 = 9, and 9 + 2 = 11."
+      },
+      "round2": {
+        "title": "Grid Band Congruence",
+        "description": "A nested loop visits grid cells `(r, c)`. Only coordinates whose sum `(r + c)` belongs to `[3, 7, 11]` under modulus 4 carry beacon letters.\n\nIdentify the modulo operator and required remainder.",
+        "puzzle_payload": {
+          "type": "dual_concept",
+          "badge": "(r + c) in {3, 7, 11} mod 4",
+          "operator_label": "Operator",
+          "second_label": "Required Remainder",
+          "operator_placeholder": "e.g. % or Modulo",
+          "second_placeholder": "e.g. 3"
+        },
+        "answer_type": "dual",
+        "correct_answer": "%",
+        "operator_answers": ["%", "modulo", "modulus", "modulo operator", "modulus operator", "remainder", "remainder operator", "mod"],
+        "remainder_answers": ["3", "three"],
+        "accepted_alternatives": ["%", "modulo", "modulus", "mod"],
+        "hint_text": "Divide 3, 7, and 11 by 4 — notice they all produce the same non-zero remainder.",
+        "clue_title": "CLUE 02 UNLOCKED",
+        "clue_text": "Use Modulo (%) with remainder 3",
+        "explanation": "Diagonal coordinates satisfy (r + c) % 4 == 3."
+      },
+      "round3": {
+        "title": "Unlock the 4×4 Matrix Beacon",
+        "description": "A 4×4 beacon matrix is stored in row-major order inside `grid`. Valid signal cells are those whose `(r + c)` value leaves remainder 3 when divided by 4.\n\nLocate and fix Line 11 in the nested loop.",
+        "target_line_number": 11,
+        "expected_output": "NODE",
+        "hint_text": "Line 11 divides `total` (or `sum`) by 4 instead of taking the remainder modulo 4.",
+        "variants": {
+          "c": {
+            "initial_code": "#include <stdio.h>\nint main(void) {\n    char grid[] = \"ABCNZXOYZDXYEPQR\";\n    int size = 4;\n    int r, c;\n    for (r = 0; r < size; r++) {\n        for (c = 0; c < size; c++) {\n            int sum = r + c;\n            int idx = r * size + c;\n            char cell = grid[idx];\n            if (sum / 4 == 3) {\n                printf(\"%c\", cell);\n            }\n        }\n    }\n    return 0;\n}",
+            "corrected_code": "#include <stdio.h>\nint main(void) {\n    char grid[] = \"ABCNZXOYZDXYEPQR\";\n    int size = 4;\n    int r, c;\n    for (r = 0; r < size; r++) {\n        for (c = 0; c < size; c++) {\n            int sum = r + c;\n            int idx = r * size + c;\n            char cell = grid[idx];\n            if (sum % 4 == 3) {\n                printf(\"%c\", cell);\n            }\n        }\n    }\n    return 0;\n}"
+          },
+          "java": {
+            "initial_code": "public class Main {\n    public static void main(String[] args) {\n        String grid = \"ABCNZXOYZDXYEPQR\";\n        int size = 4;\n        String out = \"\";\n        for (int r = 0; r < size; r++) {\n            for (int c = 0; c < size; c++) {\n                int sum = r + c;\n                int idx = r * size + c;\n                char cell = grid.charAt(idx);\n                if (sum / 4 == 3) {\n                    out += cell;\n                }\n            }\n        }\n        System.out.println(out);\n    }\n}",
+            "corrected_code": "public class Main {\n    public static void main(String[] args) {\n        String grid = \"ABCNZXOYZDXYEPQR\";\n        int size = 4;\n        String out = \"\";\n        for (int r = 0; r < size; r++) {\n            for (int c = 0; c < size; c++) {\n                int sum = r + c;\n                int idx = r * size + c;\n                char cell = grid.charAt(idx);\n                if (sum % 4 == 3) {\n                    out += cell;\n                }\n            }\n        }\n        System.out.println(out);\n    }\n}"
+          },
+          "python": {
+            "initial_code": "def beacon_scan():\n    grid = \"ABCNZXOYZDXYEPQR\"\n    size = 4\n    out = \"\"\n    for r in range(size):\n        for c in range(size):\n            total = r + c\n            idx = r * size + c\n            cell = grid[idx]\n            pos = idx\n            if total // 4 == 3:\n                out += grid[pos]\n    print(out)\n\nbeacon_scan()",
+            "corrected_code": "def beacon_scan():\n    grid = \"ABCNZXOYZDXYEPQR\"\n    size = 4\n    out = \"\"\n    for r in range(size):\n        for c in range(size):\n            total = r + c\n            idx = r * size + c\n            cell = grid[idx]\n            pos = idx\n            if total % 4 == 3:\n                out += grid[pos]\n    print(out)\n\nbeacon_scan()"
+          }
+        },
+        "hidden_test_cases": [
+          { "inputs": { "grid": "ABCNZXOYZDXYEPQR" }, "expected_output": "NODE" },
+          { "inputs": { "grid": "XYZRZXAXZNXYTUVW" }, "expected_output": "RANT" },
+          { "inputs": { "grid": "PQRLZXIXZNXYKXYZ" }, "expected_output": "LINK" }
+        ]
+      }
+    },
+    {
+      "code": "SET_E",
+      "name": "Set 05 — Reverse Mirror Extraction",
+      "difficulty": "medium",
+      "description": "Track reverse array pointer hops, verify odd-index modulo during reverse scan, and extract the mirrored word.",
+      "round1": {
+        "title": "Reverse Pointer Jump",
+        "description": "A pointer starts at index 7.\n\nIt jumps backward by 2 twice, then jumps forward by 9.\n\nWhat position (line number) does the pointer land on?",
+        "puzzle_payload": { "type": "logic_steps", "badge": "7 -> -2 -> -2 -> +9" },
+        "answer_type": "number",
+        "correct_answer": "12",
+        "accepted_alternatives": ["12", "twelve", "line 12"],
+        "hint_text": "7 - 2 - 2 lands on 3. Add 9 from there.",
+        "clue_title": "CLUE 01 UNLOCKED",
+        "clue_text": "Investigate Line Number 12",
+        "explanation": "7 - 2 - 2 + 9 = 12."
+      },
+      "round2": {
+        "title": "Reverse Index Selection",
+        "description": "During reverse string traversal, valid treasure characters appear strictly at indices 7, 5, 3, and 1.\n\nIdentify the modulo operator and required remainder when each index is divided by step size 2.",
+        "puzzle_payload": {
+          "type": "dual_concept",
+          "badge": "INDICES: 7, 5, 3, 1",
+          "operator_label": "Operator",
+          "second_label": "Required Remainder",
+          "operator_placeholder": "e.g. % or Modulo",
+          "second_placeholder": "e.g. 1"
+        },
+        "answer_type": "dual",
+        "correct_answer": "%",
+        "operator_answers": ["%", "modulo", "modulus", "modulo operator", "modulus operator", "remainder", "remainder operator", "mod"],
+        "remainder_answers": ["1", "one"],
+        "accepted_alternatives": ["%", "modulo", "modulus", "mod"],
+        "hint_text": "Indices 7, 5, 3, and 1 are all odd; divide any of them by 2.",
+        "clue_title": "CLUE 02 UNLOCKED",
+        "clue_text": "Use Modulo (%) with remainder 1",
+        "explanation": "Odd indices satisfy pos % step == 1."
+      },
+      "round3": {
+        "title": "Fix the Reverse Mirror Scanner",
+        "description": "The program scans `text` from the last character back to index 0, but it prints the wrong characters because of an error on Line 12.\n\nUse your collected clues to fix the condition.",
+        "target_line_number": 12,
+        "expected_output": "STAR",
+        "hint_text": "Line 12 checks `pos % step == 0`, picking even indices instead of odd indices (`== 1`).",
+        "variants": {
+          "c": {
+            "initial_code": "#include <stdio.h>\nint main(void) {\n    char text[] = \"XRBACTDS\";\n    int n = sizeof(text) - 1;\n    int i;\n    for (i = n - 1; i >= 0; i--) {\n        char ch = text[i];\n        int valid = ch >= 'A' && ch <= 'Z';\n        int step = 2;\n        int pos = i;\n        if (valid) {\n            if (pos % step == 0) {\n                printf(\"%c\", ch);\n            }\n        }\n    }\n    return 0;\n}",
+            "corrected_code": "#include <stdio.h>\nint main(void) {\n    char text[] = \"XRBACTDS\";\n    int n = sizeof(text) - 1;\n    int i;\n    for (i = n - 1; i >= 0; i--) {\n        char ch = text[i];\n        int valid = ch >= 'A' && ch <= 'Z';\n        int step = 2;\n        int pos = i;\n        if (valid) {\n            if (pos % step == 1) {\n                printf(\"%c\", ch);\n            }\n        }\n    }\n    return 0;\n}"
+          },
+          "java": {
+            "initial_code": "public class Main {\n    public static void main(String[] args) {\n        String text = \"XRBACTDS\";\n        int n = text.length();\n        String res = \"\";\n        for (int i = n - 1; i >= 0; i--) {\n            char ch = text.charAt(i);\n            boolean valid = ch >= 'A' && ch <= 'Z';\n            int step = 2;\n            int pos = i;\n            if (valid) {\n                if (pos % step == 0) {\n                    res += ch;\n                }\n            }\n        }\n        System.out.println(res);\n    }\n}",
+            "corrected_code": "public class Main {\n    public static void main(String[] args) {\n        String text = \"XRBACTDS\";\n        int n = text.length();\n        String res = \"\";\n        for (int i = n - 1; i >= 0; i--) {\n            char ch = text.charAt(i);\n            boolean valid = ch >= 'A' && ch <= 'Z';\n            int step = 2;\n            int pos = i;\n            if (valid) {\n                if (pos % step == 1) {\n                    res += ch;\n                }\n            }\n        }\n        System.out.println(res);\n    }\n}"
+          },
+          "python": {
+            "initial_code": "def mirror_decode():\n    text = \"XRBACTDS\"\n    n = len(text)\n    res = \"\"\n    for i in range(n - 1, -1, -1):\n        ch = text[i]\n        valid = \"A\" <= ch <= \"Z\"\n        step = 2\n        pos = i\n        dummy = ch\n        if valid:\n            if pos % step == 0:\n                res += dummy\n    print(res)\n\nmirror_decode()",
+            "corrected_code": "def mirror_decode():\n    text = \"XRBACTDS\"\n    n = len(text)\n    res = \"\"\n    for i in range(n - 1, -1, -1):\n        ch = text[i]\n        valid = \"A\" <= ch <= \"Z\"\n        step = 2\n        pos = i\n        dummy = ch\n        if valid:\n            if pos % step == 1:\n                res += dummy\n    print(res)\n\nmirror_decode()"
+          }
+        },
+        "hidden_test_cases": [
+          { "inputs": { "text": "XRBACTDS" }, "expected_output": "STAR" },
+          { "inputs": { "text": "AKYEMBNH" }, "expected_output": "HBEK" },
+          { "inputs": { "text": "ZTXLWOYV" }, "expected_output": "VOLT" }
+        ]
+      }
+    },
+    {
+      "code": "SET_F",
+      "name": "Set 06 — Dual-Gate Sentinel",
+      "difficulty": "medium",
+      "description": "Evaluate an expression threshold, combine logical AND with modulo verification, and repair the dual-gate filter.",
+      "round1": {
+        "title": "Dual-Gate Threshold",
+        "description": "Compute (4 × 3) - (2 + 1) + 1 to find the sentinel line number.",
+        "puzzle_payload": { "type": "logic_steps", "badge": "(4 × 3) - (2 + 1) + 1" },
+        "answer_type": "number",
+        "correct_answer": "10",
+        "accepted_alternatives": ["10", "ten", "line 10"],
+        "hint_text": "Multiply inside the first parentheses (12), subtract the second sum (3), then add 1.",
+        "clue_title": "CLUE 01 UNLOCKED",
+        "clue_text": "Investigate Line Number 10",
+        "explanation": "12 - 3 + 1 = 10."
+      },
+      "round2": {
+        "title": "Compound Gate Logic",
+        "description": "A sentinel allows signals ONLY when two conditions hold together: value strictly exceeds 10 AND dividing value by 7 leaves remainder 3 (such as 17, 24, 31, 38).\n\nIdentify the logical AND operator (`&&` / `and`) and the required modulo remainder.",
+        "puzzle_payload": {
+          "type": "dual_concept",
+          "badge": "v > 10 AND v % 7 == ?",
+          "operator_label": "Logical Operator",
+          "second_label": "Required Remainder",
+          "operator_placeholder": "e.g. && or and",
+          "second_placeholder": "e.g. 3"
+        },
+        "answer_type": "dual",
+        "correct_answer": "&&",
+        "operator_answers": ["&&", "and", "logical and"],
+        "remainder_answers": ["3", "three"],
+        "accepted_alternatives": ["&&", "and", "logical and"],
+        "hint_text": "In C and Java, two conditions that must BOTH be true use `&&` (written `and` in Python). Dividing 17 by 7 leaves remainder 3.",
+        "clue_title": "CLUE 02 UNLOCKED",
+        "clue_text": "Use Logical AND (&& / and) with remainder 3",
+        "explanation": "Both rules must hold simultaneously via && (C/Java) or and (Python)."
+      },
+      "round3": {
+        "title": "Repair the Dual-Gate Sentinel",
+        "description": "The sentinel accepts values > 10 AND leaving remainder 3 mod 7. Because Line 10 uses the wrong logical operator, bogus characters slip through.\n\nFix Line 10 so both conditions must pass together.",
+        "target_line_number": 10,
+        "expected_output": "LOCK",
+        "hint_text": "Line 10 currently uses logical OR (`||` or `or`). Replace it with logical AND (`&&` or `and`).",
+        "variants": {
+          "c": {
+            "initial_code": "#include <stdio.h>\nint main(void) {\n    int signals[] = {10, 17, 14, 24, 3, 31, 38, 21};\n    char labels[] = \"XLAOBCKZ\";\n    int n = sizeof(signals) / sizeof(signals[0]);\n    int i;\n    for (i = 0; i < n; i++) {\n        int v = signals[i];\n        char ch = labels[i];\n        if (v > 10 || v % 7 == 3) {\n            printf(\"%c\", ch);\n        }\n    }\n    return 0;\n}",
+            "corrected_code": "#include <stdio.h>\nint main(void) {\n    int signals[] = {10, 17, 14, 24, 3, 31, 38, 21};\n    char labels[] = \"XLAOBCKZ\";\n    int n = sizeof(signals) / sizeof(signals[0]);\n    int i;\n    for (i = 0; i < n; i++) {\n        int v = signals[i];\n        char ch = labels[i];\n        if (v > 10 && v % 7 == 3) {\n            printf(\"%c\", ch);\n        }\n    }\n    return 0;\n}"
+          },
+          "java": {
+            "initial_code": "public class Main {\n    public static void main(String[] args) {\n        int[] signals = {10, 17, 14, 24, 3, 31, 38, 21};\n        String labels = \"XLAOBCKZ\";\n        String key = \"\";\n        for (int i = 0; i < signals.length; i++) {\n            int v = signals[i];\n            char ch = labels.charAt(i);\n            int mod = 7;\n            if (v > 10 || v % mod == 3) {\n                key += ch;\n            }\n        }\n        System.out.println(key);\n    }\n}",
+            "corrected_code": "public class Main {\n    public static void main(String[] args) {\n        int[] signals = {10, 17, 14, 24, 3, 31, 38, 21};\n        String labels = \"XLAOBCKZ\";\n        String key = \"\";\n        for (int i = 0; i < signals.length; i++) {\n            int v = signals[i];\n            char ch = labels.charAt(i);\n            int mod = 7;\n            if (v > 10 && v % mod == 3) {\n                key += ch;\n            }\n        }\n        System.out.println(key);\n    }\n}"
+          },
+          "python": {
+            "initial_code": "def dual_gate():\n    signals = [10, 17, 14, 24, 3, 31, 38, 21]\n    labels = \"XLAOBCKZ\"\n    key = \"\"\n    mod = 7\n    for i in range(len(signals)):\n        v = signals[i]\n        ch = labels[i]\n        thresh = 10\n        if v > thresh or v % mod == 3:\n            key += ch\n    print(key)\n\ndual_gate()",
+            "corrected_code": "def dual_gate():\n    signals = [10, 17, 14, 24, 3, 31, 38, 21]\n    labels = \"XLAOBCKZ\"\n    key = \"\"\n    mod = 7\n    for i in range(len(signals)):\n        v = signals[i]\n        ch = labels[i]\n        thresh = 10\n        if v > thresh and v % mod == 3:\n            key += ch\n    print(key)\n\ndual_gate()"
+          }
+        },
+        "hidden_test_cases": [
+          { "inputs": { "signals": [10, 17, 14, 24, 3, 31, 38, 21], "labels": "XLAOBCKZ" }, "expected_output": "LOCK" },
+          { "inputs": { "signals": [17, 10, 24, 7, 31, 14, 45, 3], "labels": "KXEAYZSZ" }, "expected_output": "KEYS" },
+          { "inputs": { "signals": [3, 17, 7, 24, 31, 21, 38, 10], "labels": "XCXODXEY" }, "expected_output": "CODE" }
+        ]
+      }
+    },
+    {
+      "code": "SET_G",
+      "name": "Set 07 — The Prime Filter Protocol",
+      "difficulty": "medium",
+      "description": "Compute a prime sequence sum, spot the divisor remainder error inside a primality test loop, and filter true primes.",
+      "round1": {
+        "title": "Prime Gate Offset",
+        "description": "Add the first three prime numbers together (2 + 3 + 5), then add 2 to reveal the faulty line number.",
+        "puzzle_payload": { "type": "logic_steps", "badge": "PRIMES(2 + 3 + 5) + 2" },
+        "answer_type": "number",
+        "correct_answer": "12",
+        "accepted_alternatives": ["12", "twelve", "line 12"],
+        "hint_text": "Note that 1 is NOT prime. The first three primes are 2, 3, and 5.",
+        "clue_title": "CLUE 01 UNLOCKED",
+        "clue_text": "Investigate Line Number 12",
+        "explanation": "2 + 3 + 5 = 10, plus 2 = 12."
+      },
+      "round2": {
+        "title": "Composite Trial Division",
+        "description": "When checking whether `val` is divisible by a trial factor `d` (from 2 up to `val - 1`), which operator and remainder prove `val` is NOT prime?",
+        "puzzle_payload": {
+          "type": "dual_concept",
+          "badge": "divides(val, d) -> composite",
+          "operator_label": "Operator",
+          "second_label": "Required Remainder",
+          "operator_placeholder": "e.g. % or Modulo",
+          "second_placeholder": "e.g. 0"
+        },
+        "answer_type": "dual",
+        "correct_answer": "%",
+        "operator_answers": ["%", "modulo", "modulus", "modulo operator", "modulus operator", "remainder", "remainder operator", "mod"],
+        "remainder_answers": ["0", "zero"],
+        "accepted_alternatives": ["%", "modulo", "modulus", "mod"],
+        "hint_text": "A trial divisor `d` divides `val` evenly only when the remainder after division is zero.",
+        "clue_title": "CLUE 02 UNLOCKED",
+        "clue_text": "Use Modulo (%) with remainder 0",
+        "explanation": "If val % d == 0 for any 2 <= d < val, val is composite."
+      },
+      "round3": {
+        "title": "Repair the Prime Filter",
+        "description": "The filter should print only the characters aligned with prime numbers in `nums`. Right now every number passes because the trial division check on Line 12 is broken.\n\nFix Line 12.",
+        "target_line_number": 12,
+        "expected_output": "APEX",
+        "hint_text": "Line 12 performs integer division (`/ 0` check via `//` or `/`) instead of checking whether `val % d == 0`.",
+        "variants": {
+          "c": {
+            "initial_code": "#include <stdio.h>\nint main(void) {\n    int nums[] = {4, 7, 9, 11, 15, 13, 21, 17};\n    char tags[] = \"XAZPVEBX\";\n    int len = sizeof(nums) / sizeof(nums[0]);\n    int i;\n    for (i = 0; i < len; i++) {\n        int val = nums[i];\n        int isPrime = val >= 2 ? 1 : 0;\n        int d;\n        for (d = 2; d < val; d++) {\n            if (val / d == 0) {\n                isPrime = 0;\n                break;\n            }\n        }\n        if (isPrime) printf(\"%c\", tags[i]);\n    }\n    return 0;\n}",
+            "corrected_code": "#include <stdio.h>\nint main(void) {\n    int nums[] = {4, 7, 9, 11, 15, 13, 21, 17};\n    char tags[] = \"XAZPVEBX\";\n    int len = sizeof(nums) / sizeof(nums[0]);\n    int i;\n    for (i = 0; i < len; i++) {\n        int val = nums[i];\n        int isPrime = val >= 2 ? 1 : 0;\n        int d;\n        for (d = 2; d < val; d++) {\n            if (val % d == 0) {\n                isPrime = 0;\n                break;\n            }\n        }\n        if (isPrime) printf(\"%c\", tags[i]);\n    }\n    return 0;\n}"
+          },
+          "java": {
+            "initial_code": "public class Main {\n    public static void main(String[] args) {\n        int[] nums = {4, 7, 9, 11, 15, 13, 21, 17};\n        String tags = \"XAZPVEBX\";\n        String word = \"\";\n        for (int i = 0; i < nums.length; i++) {\n            int val = nums[i];\n            boolean isPrime = val >= 2;\n            int limit = val;\n            for (int d = 2; d < limit; d++) {\n                int q = val;\n                if (q / d == 0) {\n                    isPrime = false;\n                    break;\n                }\n            }\n            if (isPrime) word += tags.charAt(i);\n        }\n        System.out.println(word);\n    }\n}",
+            "corrected_code": "public class Main {\n    public static void main(String[] args) {\n        int[] nums = {4, 7, 9, 11, 15, 13, 21, 17};\n        String tags = \"XAZPVEBX\";\n        String word = \"\";\n        for (int i = 0; i < nums.length; i++) {\n            int val = nums[i];\n            boolean isPrime = val >= 2;\n            int limit = val;\n            for (int d = 2; d < limit; d++) {\n                int q = val;\n                if (q % d == 0) {\n                    isPrime = false;\n                    break;\n                }\n            }\n            if (isPrime) word += tags.charAt(i);\n        }\n        System.out.println(word);\n    }\n}"
+          },
+          "python": {
+            "initial_code": "def prime_filter():\n    nums = [4, 7, 9, 11, 15, 13, 21, 17]\n    tags = \"XAZPVEBX\"\n    word = \"\"\n    for i in range(len(nums)):\n        val = nums[i]\n        is_prime = val >= 2\n        d = 2\n        while d < val:\n            q = val\n            step = 1\n            if q // d == 0:\n                is_prime = False\n                break\n            d += step\n        if is_prime:\n            word += tags[i]\n    print(word)\n\nprime_filter()",
+            "corrected_code": "def prime_filter():\n    nums = [4, 7, 9, 11, 15, 13, 21, 17]\n    tags = \"XAZPVEBX\"\n    word = \"\"\n    for i in range(len(nums)):\n        val = nums[i]\n        is_prime = val >= 2\n        d = 2\n        while d < val:\n            q = val\n            step = 1\n            if q % d == 0:\n                is_prime = False\n                break\n            d += step\n        if is_prime:\n            word += tags[i]\n    print(word)\n\nprime_filter()"
+          }
+        },
+        "hidden_test_cases": [
+          { "inputs": { "nums": [4, 7, 9, 11, 15, 13, 21, 17], "tags": "XAZPVEBX" }, "expected_output": "APEX" },
+          { "inputs": { "nums": [2, 6, 3, 8, 5, 9, 19, 10], "tags": "BZOXLZTZ" }, "expected_output": "BOLT" },
+          { "inputs": { "nums": [1, 2, 4, 3, 6, 5, 8, 7], "tags": "XRZUXBXY" }, "expected_output": "RUBY" }
+        ]
+      }
+    },
+    {
+      "code": "SET_H",
+      "name": "Set 08 — Accumulator Parity Vault",
+      "difficulty": "hard",
+      "description": "Trace a cumulative accumulator loop, deduce the running-total modulo signature, and unlock the synchronized vault key.",
+      "round1": {
+        "title": "Trace the Accumulator",
+        "description": "An accumulator starts at `acc = 1`.\n\nFor each `k` in `[2, 3, 4]`, update `acc = acc + k`.\nFinally, add 3 to `acc`.\n\nWhat number (line number) is produced?",
+        "puzzle_payload": { "type": "logic_steps", "badge": "acc = 1 + (2+3+4) + 3" },
+        "answer_type": "number",
+        "correct_answer": "13",
+        "accepted_alternatives": ["13", "thirteen", "line 13"],
+        "hint_text": "1 + 2 + 3 + 4 = 10. Remember the final +3.",
+        "clue_title": "CLUE 01 UNLOCKED",
+        "clue_text": "Investigate Line Number 13",
+        "explanation": "1 + 2 + 3 + 4 + 3 = 13."
+      },
+      "round2": {
+        "title": "Cumulative Signature Gate",
+        "description": "A running accumulator triggers whenever its cumulative total matches `7, 12, 17, 22` under modulus 5.\n\nIdentify the operator and exact remainder needed for this cumulative signature.",
+        "puzzle_payload": {
+          "type": "dual_concept",
+          "badge": "TOTALS: 7, 12, 17, 22 (mod 5)",
+          "operator_label": "Operator",
+          "second_label": "Required Remainder",
+          "operator_placeholder": "e.g. % or Modulo",
+          "second_placeholder": "e.g. 2"
+        },
+        "answer_type": "dual",
+        "correct_answer": "%",
+        "operator_answers": ["%", "modulo", "modulus", "modulo operator", "modulus operator", "remainder", "remainder operator", "mod"],
+        "remainder_answers": ["2", "two"],
+        "accepted_alternatives": ["%", "modulo", "modulus", "mod"],
+        "hint_text": "Divide 7, 12, 17, and 22 by 5 and look at what remains.",
+        "clue_title": "CLUE 02 UNLOCKED",
+        "clue_text": "Use Modulo (%) with remainder 2",
+        "explanation": "Totals 7, 12, 17, and 22 satisfy total % 5 == 2."
+      },
+      "round3": {
+        "title": "Sync the Accumulator Vault",
+        "description": "The telemetry processor keeps a running sum `total` across positive packets and extracts `chars[i]` whenever `total` leaves remainder 2 modulo 5.\n\nRepair Line 13 to restore synchronization.",
+        "target_line_number": 13,
+        "expected_output": "SYNC",
+        "hint_text": "Line 13 compares the modulo-5 remainder against 0 instead of 2.",
+        "variants": {
+          "c": {
+            "initial_code": "#include <stdio.h>\nint main(void) {\n    int packets[] = {3, 4, 3, 2, 4, 1, 5, 6};\n    char chars[] = \"XSBYZNCQ\";\n    int n = sizeof(packets) / sizeof(packets[0]);\n    int total = 0;\n    int i;\n    for (i = 0; i < n; i++) {\n        int delta = packets[i];\n        if (delta > 0) {\n            total += delta;\n            char ch = chars[i];\n            if (total % 5 == 0) {\n                printf(\"%c\", ch);\n            }\n        }\n    }\n    return 0;\n}",
+            "corrected_code": "#include <stdio.h>\nint main(void) {\n    int packets[] = {3, 4, 3, 2, 4, 1, 5, 6};\n    char chars[] = \"XSBYZNCQ\";\n    int n = sizeof(packets) / sizeof(packets[0]);\n    int total = 0;\n    int i;\n    for (i = 0; i < n; i++) {\n        int delta = packets[i];\n        if (delta > 0) {\n            total += delta;\n            char ch = chars[i];\n            if (total % 5 == 2) {\n                printf(\"%c\", ch);\n            }\n        }\n    }\n    return 0;\n}"
+          },
+          "java": {
+            "initial_code": "public class Main {\n    public static void main(String[] args) {\n        int[] packets = {3, 4, 3, 2, 4, 1, 5, 6};\n        String chars = \"XSBYZNCQ\";\n        String acc = \"\";\n        int total = 0;\n        for (int i = 0; i < packets.length; i++) {\n            int delta = packets[i];\n            if (delta > 0) {\n                total += delta;\n                char ch = chars.charAt(i);\n                int gate = 5;\n                if (total % gate == 0) {\n                    acc += ch;\n                }\n            }\n        }\n        System.out.println(acc);\n    }\n}",
+            "corrected_code": "public class Main {\n    public static void main(String[] args) {\n        int[] packets = {3, 4, 3, 2, 4, 1, 5, 6};\n        String chars = \"XSBYZNCQ\";\n        String acc = \"\";\n        int total = 0;\n        for (int i = 0; i < packets.length; i++) {\n            int delta = packets[i];\n            if (delta > 0) {\n                total += delta;\n                char ch = chars.charAt(i);\n                int gate = 5;\n                if (total % gate == 2) {\n                    acc += ch;\n                }\n            }\n        }\n        System.out.println(acc);\n    }\n}"
+          },
+          "python": {
+            "initial_code": "def acc_vault():\n    packets = [3, 4, 3, 2, 4, 1, 5, 6]\n    chars = \"XSBYZNCQ\"\n    acc = \"\"\n    total = 0\n    gate = 5\n    for i in range(len(packets)):\n        delta = packets[i]\n        if delta > 0:\n            total += delta\n            ch = chars[i]\n            cur = total\n            if cur % gate == 0:\n                acc += ch\n    print(acc)\n\nacc_vault()",
+            "corrected_code": "def acc_vault():\n    packets = [3, 4, 3, 2, 4, 1, 5, 6]\n    chars = \"XSBYZNCQ\"\n    acc = \"\"\n    total = 0\n    gate = 5\n    for i in range(len(packets)):\n        delta = packets[i]\n        if delta > 0:\n            total += delta\n            ch = chars[i]\n            cur = total\n            if cur % gate == 2:\n                acc += ch\n    print(acc)\n\nacc_vault()"
+          }
+        },
+        "hidden_test_cases": [
+          { "inputs": { "packets": [3, 4, 3, 2, 4, 1, 5, 6], "chars": "XSBYZNCQ" }, "expected_output": "SYNC" },
+          { "inputs": { "packets": [2, 5, 1, 4, 2, 3, 1, 5], "chars": "DAXTYAQZ" }, "expected_output": "DATA" },
+          { "inputs": { "packets": [7, 2, 3, 1, 4, 5, 6, 5], "chars": "HZEZROXQ" }, "expected_output": "HERO" }
+        ]
+      }
+    },
+    {
+      "code": "SET_I",
+      "name": "Set 09 — Bitwise Mask Decoder",
+      "difficulty": "hard",
+      "description": "Compute a binary bitwise intersection, identify bitmask flag checking, and repair the bit-level vault decoder.",
+      "round1": {
+        "title": "Binary Flag Intersection",
+        "description": "Evaluate `(12 & 10) + 6`, where `&` is the bitwise AND operator (`1100 & 1010`).\n\nWhat number (line number) do you obtain?",
+        "puzzle_payload": { "type": "logic_steps", "badge": "(12 & 10) + 6" },
+        "answer_type": "number",
+        "correct_answer": "14",
+        "accepted_alternatives": ["14", "fourteen", "line 14"],
+        "hint_text": "12 in binary is 1100 and 10 is 1010. Bitwise AND keeps only bits set in both (1000 = 8). Add 6 to 8.",
+        "clue_title": "CLUE 01 UNLOCKED",
+        "clue_text": "Investigate Line Number 14",
+        "explanation": "(12 & 10) = 8, and 8 + 6 = 14."
+      },
+      "round2": {
+        "title": "Bitwise Flag Testing",
+        "description": "To verify whether binary bit-2 (`1 << 2`) is enabled inside a byte flag (such as 6, 12, 5, 14), you mask the byte and compare against the mask.\n\nIdentify the bitwise operator and the decimal value of mask `(1 << 2)`.",
+        "puzzle_payload": {
+          "type": "dual_concept",
+          "badge": "CHECK BIT (1 << 2)",
+          "operator_label": "Bitwise Operator",
+          "second_label": "Mask Value",
+          "operator_placeholder": "e.g. &",
+          "second_placeholder": "e.g. 4"
+        },
+        "answer_type": "dual",
+        "correct_answer": "&",
+        "operator_answers": ["&", "bitwise and", "and operator", "bitwise &"],
+        "remainder_answers": ["4", "four"],
+        "accepted_alternatives": ["&", "bitwise and"],
+        "hint_text": "Bitwise AND is `&`, and shifting `1` left by `2` positions yields `2^2`.",
+        "clue_title": "CLUE 02 UNLOCKED",
+        "clue_text": "Use Bitwise AND (&) with mask 4",
+        "explanation": "(bits & 4) == 4 checks whether bit 2 is set."
+      },
+      "round3": {
+        "title": "Decode the Bitwise Flag Stream",
+        "description": "Characters in `stream` belong to the treasure word only when the corresponding entry in `flags` has bit `4` enabled (`flags[i]` has bit 2 set).\n\nLine 14 uses bitwise OR instead of bitwise AND — repair it to unlock the word.",
+        "target_line_number": 14,
+        "expected_output": "BYTE",
+        "hint_text": "Line 14 performs `(bits | check) == check` instead of masking with `&`.",
+        "variants": {
+          "c": {
+            "initial_code": "#include <stdio.h>\nint main(void) {\n    int flags[] = {2, 6, 1, 12, 8, 5, 3, 14};\n    char stream[] = \"ZBAYOTKE\";\n    int count = sizeof(flags) / sizeof(flags[0]);\n    int mask = 4;\n    int i;\n    for (i = 0; i < count; i++) {\n        int f = flags[i];\n        char ch = stream[i];\n        int active = ch != '\\0';\n        int bits = f;\n        if (active) {\n            if ((bits | mask) == mask) {\n                printf(\"%c\", ch);\n            }\n        }\n    }\n    return 0;\n}",
+            "corrected_code": "#include <stdio.h>\nint main(void) {\n    int flags[] = {2, 6, 1, 12, 8, 5, 3, 14};\n    char stream[] = \"ZBAYOTKE\";\n    int count = sizeof(flags) / sizeof(flags[0]);\n    int mask = 4;\n    int i;\n    for (i = 0; i < count; i++) {\n        int f = flags[i];\n        char ch = stream[i];\n        int active = ch != '\\0';\n        int bits = f;\n        if (active) {\n            if ((bits & mask) == mask) {\n                printf(\"%c\", ch);\n            }\n        }\n    }\n    return 0;\n}"
+          },
+          "java": {
+            "initial_code": "public class Main {\n    public static void main(String[] args) {\n        int[] flags = {2, 6, 1, 12, 8, 5, 3, 14};\n        String stream = \"ZBAYOTKE\";\n        int mask = 4;\n        String decoded = \"\";\n        for (int i = 0; i < flags.length; i++) {\n            int f = flags[i];\n            char ch = stream.charAt(i);\n            boolean active = ch >= 'A';\n            int bits = f;\n            if (active) {\n                int check = mask;\n                if ((bits | check) == check) {\n                    decoded += ch;\n                }\n            }\n        }\n        System.out.println(decoded);\n    }\n}",
+            "corrected_code": "public class Main {\n    public static void main(String[] args) {\n        int[] flags = {2, 6, 1, 12, 8, 5, 3, 14};\n        String stream = \"ZBAYOTKE\";\n        int mask = 4;\n        String decoded = \"\";\n        for (int i = 0; i < flags.length; i++) {\n            int f = flags[i];\n            char ch = stream.charAt(i);\n            boolean active = ch >= 'A';\n            int bits = f;\n            if (active) {\n                int check = mask;\n                if ((bits & check) == check) {\n                    decoded += ch;\n                }\n            }\n        }\n        System.out.println(decoded);\n    }\n}"
+          },
+          "python": {
+            "initial_code": "def decode_flags():\n    flags = [2, 6, 1, 12, 8, 5, 3, 14]\n    stream = \"ZBAYOTKE\"\n    mask = 4\n    decoded = \"\"\n    for i in range(len(flags)):\n        f = flags[i]\n        ch = stream[i]\n        active = ch >= \"A\"\n        bits = f\n        if active:\n            check = mask\n            target = check\n            if (bits | check) == target:\n                decoded += ch\n    print(decoded)\n\ndecode_flags()",
+            "corrected_code": "def decode_flags():\n    flags = [2, 6, 1, 12, 8, 5, 3, 14]\n    stream = \"ZBAYOTKE\"\n    mask = 4\n    decoded = \"\"\n    for i in range(len(flags)):\n        f = flags[i]\n        ch = stream[i]\n        active = ch >= \"A\"\n        bits = f\n        if active:\n            check = mask\n            target = check\n            if (bits & check) == target:\n                decoded += ch\n    print(decoded)\n\ndecode_flags()"
+          }
+        },
+        "hidden_test_cases": [
+          { "inputs": { "flags": [2, 6, 1, 12, 8, 5, 3, 14], "stream": "ZBAYOTKE" }, "expected_output": "BYTE" },
+          { "inputs": { "flags": [4, 2, 7, 1, 13, 8, 15, 3], "stream": "CXOZDZEK" }, "expected_output": "CODE" },
+          { "inputs": { "flags": [1, 5, 6, 2, 7, 12, 3, 8], "stream": "XMAZSKQZ" }, "expected_output": "MASK" }
+        ]
+      }
+    },
+    {
+      "code": "SET_J",
+      "name": "Set 10 — Matrix Helix Key",
+      "difficulty": "hard",
+      "description": "Compute 2D row-major coordinate math, solve a helix congruence equation, and unlock the core vault matrix.",
+      "round1": {
+        "title": "Helix Coordinate Address",
+        "description": "In a 4×4 matrix (`rows = 4, cols = 4`), start at `(row = 1, col = 1)`.\n\nCompute `(row × 4 + col) + 9` to reveal the faulty line number.",
+        "puzzle_payload": { "type": "logic_steps", "badge": "(1 × 4 + 1) + 9" },
+        "answer_type": "number",
+        "correct_answer": "14",
+        "accepted_alternatives": ["14", "fourteen", "line 14"],
+        "hint_text": "1 × 4 + 1 gives linear offset 5. Add 9 to 5.",
+        "clue_title": "CLUE 01 UNLOCKED",
+        "clue_text": "Investigate Line Number 14",
+        "explanation": "(1 × 4 + 1) + 9 = 5 + 9 = 14."
+      },
+      "round2": {
+        "title": "Weighted Matrix Congruence",
+        "description": "A spiral matrix decoder assigns each cell `(r, c)` a weighted score `score = r * 3 + c` and visits scores `[3, 7, 11]` under band 4.\n\nIdentify the modulo operator and required remainder.",
+        "puzzle_payload": {
+          "type": "dual_concept",
+          "badge": "SCORES {3, 7, 11} mod 4",
+          "operator_label": "Operator",
+          "second_label": "Required Remainder",
+          "operator_placeholder": "e.g. % or Modulo",
+          "second_placeholder": "e.g. 3"
+        },
+        "answer_type": "dual",
+        "correct_answer": "%",
+        "operator_answers": ["%", "modulo", "modulus", "modulo operator", "modulus operator", "remainder", "remainder operator", "mod"],
+        "remainder_answers": ["3", "three"],
+        "accepted_alternatives": ["%", "modulo", "modulus", "mod"],
+        "hint_text": "Divide 3, 7, and 11 by 4 and inspect the remainder.",
+        "clue_title": "CLUE 02 UNLOCKED",
+        "clue_text": "Use Modulo (%) with remainder 3",
+        "explanation": "Weighted cell scores satisfy (r * 3 + c) % 4 == 3."
+      },
+      "round3": {
+        "title": "Unlock the Matrix Helix",
+        "description": "A 4×4 matrix encoded inside `matrix` hides the core key at cells whose weighted score `r * 3 + c` leaves remainder 3 when divided by `band` (4).\n\nFix Line 14 to extract the treasure word.",
+        "target_line_number": 14,
+        "expected_output": "CORE",
+        "hint_text": "Line 14 checks `score / band == 3` (quotient) instead of `score % band == 3` (remainder).",
+        "variants": {
+          "c": {
+            "initial_code": "#include <stdio.h>\nint main(void) {\n    char matrix[] = \"ABCCOXZYXRDQWXEZ\";\n    int rows = 4;\n    int cols = 4;\n    int r, c;\n    for (r = 0; r < rows; r++) {\n        for (c = 0; c < cols; c++) {\n            int score = r * 3 + c;\n            int idx = r * cols + c;\n            char ch = matrix[idx];\n            if (idx < 16) {\n                int band = 4;\n                if (score / band == 3) {\n                    printf(\"%c\", ch);\n                }\n            }\n        }\n    }\n    return 0;\n}",
+            "corrected_code": "#include <stdio.h>\nint main(void) {\n    char matrix[] = \"ABCCOXZYXRDQWXEZ\";\n    int rows = 4;\n    int cols = 4;\n    int r, c;\n    for (r = 0; r < rows; r++) {\n        for (c = 0; c < cols; c++) {\n            int score = r * 3 + c;\n            int idx = r * cols + c;\n            char ch = matrix[idx];\n            if (idx < 16) {\n                int band = 4;\n                if (score % band == 3) {\n                    printf(\"%c\", ch);\n                }\n            }\n        }\n    }\n    return 0;\n}"
+          },
+          "java": {
+            "initial_code": "public class Main {\n    public static void main(String[] args) {\n        String matrix = \"ABCCOXZYXRDQWXEZ\";\n        int rows = 4;\n        int cols = 4;\n        String treasure = \"\";\n        for (int r = 0; r < rows; r++) {\n            for (int c = 0; c < cols; c++) {\n                int score = r * 3 + c;\n                int idx = r * cols + c;\n                char ch = matrix.charAt(idx);\n                if (idx < 16) {\n                    int band = 4;\n                    if (score / band == 3) {\n                        treasure += ch;\n                    }\n                }\n            }\n        }\n        System.out.println(treasure);\n    }\n}",
+            "corrected_code": "public class Main {\n    public static void main(String[] args) {\n        String matrix = \"ABCCOXZYXRDQWXEZ\";\n        int rows = 4;\n        int cols = 4;\n        String treasure = \"\";\n        for (int r = 0; r < rows; r++) {\n            for (int c = 0; c < cols; c++) {\n                int score = r * 3 + c;\n                int idx = r * cols + c;\n                char ch = matrix.charAt(idx);\n                if (idx < 16) {\n                    int band = 4;\n                    if (score % band == 3) {\n                        treasure += ch;\n                    }\n                }\n            }\n        }\n        System.out.println(treasure);\n    }\n}"
+          },
+          "python": {
+            "initial_code": "def unlock_helix():\n    matrix = \"ABCCOXZYXRDQWXEZ\"\n    rows = 4\n    cols = 4\n    treasure = \"\"\n    for r in range(rows):\n        for c in range(cols):\n            score = r * 3 + c\n            idx = r * cols + c\n            ch = matrix[idx]\n            if idx < 16:\n                band = 4\n                pos = idx\n                if score // band == 3:\n                    treasure += matrix[pos]\n    print(treasure)\n\nunlock_helix()",
+            "corrected_code": "def unlock_helix():\n    matrix = \"ABCCOXZYXRDQWXEZ\"\n    rows = 4\n    cols = 4\n    treasure = \"\"\n    for r in range(rows):\n        for c in range(cols):\n            score = r * 3 + c\n            idx = r * cols + c\n            ch = matrix[idx]\n            if idx < 16:\n                band = 4\n                pos = idx\n                if score % band == 3:\n                    treasure += matrix[pos]\n    print(treasure)\n\nunlock_helix()"
+          }
+        },
+        "hidden_test_cases": [
+          { "inputs": { "matrix": "ABCCOXZYXRDQWXEZ" }, "expected_output": "CORE" },
+          { "inputs": { "matrix": "XYZRAXXXXIXXXXNZ" }, "expected_output": "RAIN" },
+          { "inputs": { "matrix": "ABCTEXZZZXQZZZTZ" }, "expected_output": "TEXT" }
+        ]
+      }
+    }
+  ]
+}

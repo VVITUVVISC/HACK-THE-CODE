@@ -1,0 +1,1 @@
+{"root":["./vite.config.ts","./server/cjavasandbox.ts","./server/localapiplugin.ts","./server/round2validator.ts","./server/safepythoneval.ts"],"version":"5.9.3"}
