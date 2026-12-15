@@ -1,4 +1,9 @@
-import { validateCOrJavaSubmission, type SandboxLanguage } from '../_shared/cJavaSandbox.ts';
+import {
+  validateCOrJavaSubmission,
+  type GuidedContext,
+  type GuidedValidationSpec,
+  type SandboxLanguage,
+} from '../_shared/cJavaSandbox.ts';
 import { validateFinalSubmission, type HiddenTestCase } from '../_shared/codeValidator.ts';
 import { corsHeaders, errorResponse, jsonResponse } from '../_shared/cors.ts';
 import { calculateAttemptScore } from '../_shared/scoring.ts';
@@ -60,7 +65,6 @@ Deno.serve(async (req) => {
       return errorResponse('Attempt is no longer active.', 403);
     }
 
-    // Received AFTER deadline -> TIME_EXPIRED (not ELIMINATED)
     if (attempt.deadline_at && serverReceivedAt.getTime() >= new Date(attempt.deadline_at).getTime()) {
       const timeTaken = Math.max(
         0,
@@ -78,13 +82,16 @@ Deno.serve(async (req) => {
       return errorResponse('Time has expired.', 403, { expired: true, status: 'time_expired' });
     }
 
-    const { data: rp } = await supabase
+    // Verify Round 1 and Round 2 are both completed before grading Round 3
+    const { data: allRoundsCheck } = await supabase
       .from('round_progress')
       .select('*')
-      .eq('attempt_id', attempt.id)
-      .eq('round_number', 3)
-      .single();
-    if (!rp || rp.status === 'locked') {
+      .eq('attempt_id', attempt.id);
+    const r1Done = (allRoundsCheck ?? []).some((r) => r.round_number === 1 && r.status === 'completed');
+    const r2Done = (allRoundsCheck ?? []).some((r) => r.round_number === 2 && r.status === 'completed');
+    const rp = (allRoundsCheck ?? []).find((r) => r.round_number === 3);
+
+    if (!r1Done || !r2Done || !rp || rp.status === 'locked') {
       return errorResponse('Round 3 is locked. Complete Round 1 and Round 2 first.', 403);
     }
     if (rp.submission_status === 'failed') {
@@ -99,15 +106,15 @@ Deno.serve(async (req) => {
       return errorResponse('Your final submission is already being graded.', 409);
     }
 
-    // Retrying a previously interrupted snapshot reuses exact stored code & word!
     const snapshotToGrade =
       rp.submission_status === 'pending_review' && rp.submitted_snapshot
         ? (rp.submitted_snapshot as { code: string; treasure_word: string })
         : { code: submittedCode, treasure_word: submittedWord };
 
-    const activeSubmissionId = rp.submission_status === 'pending_review' && rp.submission_id ? rp.submission_id : submissionId;
+    const activeSubmissionId =
+      rp.submission_status === 'pending_review' && rp.submission_id ? rp.submission_id : submissionId;
 
-    await supabase
+    const { data: reservedRows, error: reserveErr } = await supabase
       .from('round_progress')
       .update({
         submission_id: activeSubmissionId,
@@ -115,7 +122,13 @@ Deno.serve(async (req) => {
         server_received_at: serverReceivedAt.toISOString(),
         submitted_snapshot: snapshotToGrade,
       })
-      .eq('id', rp.id);
+      .eq('id', rp.id)
+      .in('submission_status', ['idle', 'pending_review', 'reserved'])
+      .select();
+
+    if (reserveErr || !reservedRows?.length) {
+      return errorResponse('Unable to reserve submission atomically.', 409);
+    }
 
     const { data: question } = await supabase.from('questions').select('*').eq('id', rp.question_id).single();
     const { data: answerRow } = await supabase
@@ -134,6 +147,17 @@ Deno.serve(async (req) => {
     const hiddenCases = (answerRow.hidden_test_cases as HiddenTestCase[]) ?? [];
     const expectedOutput = String(answerRow.expected_output ?? answerRow.correct_answer);
     const lang = (attempt.selected_language ?? participant.preferred_language ?? 'python') as 'c' | 'java' | 'python';
+
+    let guidedContext: GuidedContext | undefined;
+    if (lang !== 'python' && answerRow.guided_spec && (answerRow.guided_spec as GuidedValidationSpec)?.kind) {
+      const variants = (question.language_variants ?? {}) as Record<string, { initial_code?: string }>;
+      guidedContext = {
+        initialCode: variants[lang]?.initial_code ?? question.initial_code ?? '',
+        targetLineNumber: Number(answerRow.target_line_number ?? 1),
+        guidedSpec: answerRow.guided_spec as GuidedValidationSpec,
+        defaultInputs: hiddenCases[0]?.inputs ?? {},
+      };
+    }
 
     let passed = false;
     let stdout = '';
@@ -159,6 +183,7 @@ Deno.serve(async (req) => {
         pistonUrl: Deno.env.get('PISTON_URL') ?? undefined,
         judge0Url: Deno.env.get('JUDGE0_URL') ?? undefined,
         judge0ApiKey: Deno.env.get('JUDGE0_API_KEY') ?? undefined,
+        guidedContext,
       });
 
       if (sandboxRes.status === 'service_unavailable') {
@@ -174,12 +199,7 @@ Deno.serve(async (req) => {
     }
 
     if (serviceUnavailable) {
-      // Section 10A: Never eliminate when sandbox/compiler backend is unavailable/outage!
-      await supabase
-        .from('round_progress')
-        .update({ submission_status: 'pending_review' })
-        .eq('id', rp.id);
-
+      await supabase.from('round_progress').update({ submission_status: 'pending_review' }).eq('id', rp.id);
       await supabase.from('code_submissions').insert({
         attempt_id: attempt.id,
         question_id: question.id,
@@ -204,7 +224,7 @@ Deno.serve(async (req) => {
           submission_id: activeSubmissionId,
           message:
             errorMsg ??
-            'The execution sandbox is currently unavailable. Your snapshot was preserved without penalty or elimination and flagged for retry / organizer review.',
+            'The execution sandbox is currently unavailable. Your snapshot was preserved without elimination and flagged for recovery / review.',
         },
         503,
       );
@@ -231,7 +251,6 @@ Deno.serve(async (req) => {
       : 0;
 
     if (!passed) {
-      // Section 10A: Immediate Elimination on verified Round 3 failure; freeze earned points!
       const frozenScore = attempt.total_score;
       await supabase
         .from('round_progress')
@@ -264,6 +283,8 @@ Deno.serve(async (req) => {
           participant_id: participant.id,
           participant_code: participant.participant_code,
           selected_language: lang,
+          question_set_code: attempt.question_set_code ?? null,
+          treasure_word: snapshotToGrade.treasure_word.toUpperCase(),
           total_score: frozenScore,
           completed_rounds: attempt.completed_rounds,
           time_taken_seconds: elapsedSeconds,
@@ -286,11 +307,11 @@ Deno.serve(async (req) => {
         elapsed_time_seconds: elapsedSeconds,
         stdout,
         total_score: frozenScore,
+        error: errorMsg,
         message: 'Your answer in Round 3 was incorrect. Your hunt has ended.',
       });
     }
 
-    // Success!
     const round3Points = question.points_override ?? settings.round3_points;
     await supabase
       .from('round_progress')
@@ -344,6 +365,8 @@ Deno.serve(async (req) => {
         participant_id: participant.id,
         participant_code: participant.participant_code,
         selected_language: lang,
+        question_set_code: attempt.question_set_code ?? null,
+        treasure_word: snapshotToGrade.treasure_word.toUpperCase(),
         total_score: finalScore,
         completed_rounds: completedNums.length,
         time_taken_seconds: elapsedSeconds,
@@ -358,6 +381,8 @@ Deno.serve(async (req) => {
     return jsonResponse({
       passed: true,
       eliminated: false,
+      treasure_word: snapshotToGrade.treasure_word.toUpperCase(),
+      question_set_code: attempt.question_set_code ?? null,
       stdout,
       test_results: testResults,
       total_score: finalScore,

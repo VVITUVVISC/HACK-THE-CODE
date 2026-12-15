@@ -9,13 +9,10 @@ const seedData = JSON.parse(
   question_sets: Array<{
     code: string;
     difficulty: string;
+    programming_language: string;
     round3: {
-      variants: {
-        python: {
-          initial_code: string;
-          corrected_code: string;
-        };
-      };
+      initial_code: string;
+      corrected_code: string;
       expected_output: string;
       hidden_test_cases: HiddenTestCase[];
     };
@@ -23,14 +20,16 @@ const seedData = JSON.parse(
 };
 
 describe('Restricted Python Evaluator & Hidden Test Validator', () => {
-  it('validates all 10 question sets: corrected passes hidden tests, buggy fails', () => {
-    expect(seedData.question_sets).toHaveLength(10);
+  it('validates all 10 Python easy question sets: corrected passes hidden tests, buggy fails', () => {
+    const pythonSets = seedData.question_sets.filter(
+      (qs) => qs.programming_language === 'python' && qs.difficulty === 'easy',
+    );
+    expect(pythonSets).toHaveLength(10);
 
-    for (const qs of seedData.question_sets) {
+    for (const qs of pythonSets) {
       const r3 = qs.round3;
-      const py = r3.variants.python;
       const buggyRes = validateFinalSubmission(
-        py.initial_code,
+        r3.initial_code,
         r3.expected_output,
         r3.expected_output,
         r3.hidden_test_cases,
@@ -38,7 +37,7 @@ describe('Restricted Python Evaluator & Hidden Test Validator', () => {
       expect(buggyRes.passed, `${qs.code} buggy code should fail`).toBe(false);
 
       const fixedRes = validateFinalSubmission(
-        py.corrected_code,
+        r3.corrected_code,
         r3.expected_output,
         r3.expected_output,
         r3.hidden_test_cases,

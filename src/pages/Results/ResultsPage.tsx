@@ -37,7 +37,7 @@ const LANG_NAMES: Record<string, string> = {
 };
 
 export function ResultsPage() {
-  const { state, loading, refreshState } = useParticipant();
+  const { state, loading, refreshState, logoutParticipant } = useParticipant();
   const navigate = useNavigate();
   const [displayScore, setDisplayScore] = useState(0);
 
@@ -53,6 +53,10 @@ export function ResultsPage() {
     }
     if (state.attempt?.status === 'in_progress') {
       navigate(`/hunt/round-${state.attempt.current_round}`, { replace: true });
+      return;
+    }
+    if (state.attempt?.status === 'completed') {
+      navigate('/hunt/congratulations', { replace: true });
     }
   }, [loading, state, navigate]);
 
@@ -272,6 +276,19 @@ export function ResultsPage() {
                 Back to Home
               </PixelButton>
             </Link>
+          </div>
+
+          <div className="pt-1 text-center">
+            <button
+              type="button"
+              onClick={() => {
+                logoutParticipant();
+                navigate('/register', { replace: true });
+              }}
+              className="font-mono text-xs text-[#C8BDB5]/75 underline underline-offset-4 transition-colors hover:text-[#FFAB69]"
+            >
+              Switch participant session (shared lab terminal)
+            </button>
           </div>
         </PixelCard>
       </div>

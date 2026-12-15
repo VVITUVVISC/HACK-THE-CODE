@@ -83,7 +83,7 @@ export function SubmitConfirmModal({
                 onClick={onReview}
                 className="min-h-[44px] w-full justify-center sm:w-auto"
               >
-                Review answer
+                {roundNumber === 3 ? 'Cancel' : 'Review answer'}
               </PixelButton>
               <PixelButton
                 type="button"
@@ -93,7 +93,11 @@ export function SubmitConfirmModal({
                 onClick={onConfirm}
                 className="min-h-[44px] w-full justify-center sm:w-auto"
               >
-                {submitting ? 'Checking your submission…' : 'Confirm submission'}
+                {submitting
+                  ? roundNumber === 3
+                    ? 'Verifying your answer...'
+                    : 'Checking your submission…'
+                  : 'Confirm Submission'}
               </PixelButton>
             </div>
           </motion.div>

@@ -49,6 +49,7 @@ Deno.serve(async (req) => {
         { data: announcements },
         { data: resetLogs },
         { data: pendingProgress },
+        { data: questionSets },
       ] = await Promise.all([
         supabase.from('event_settings').select('*').eq('event_id', event.id).single(),
         supabase.from('participants').select('*').eq('event_id', event.id).order('registered_at', { ascending: false }),
@@ -58,6 +59,7 @@ Deno.serve(async (req) => {
         supabase.from('announcements').select('*').eq('event_id', event.id).order('created_at', { ascending: false }).limit(10),
         supabase.from('admin_reset_audit_log').select('*').order('created_at', { ascending: false }).limit(25),
         supabase.from('round_progress').select('attempt_id, round_number, submission_status').eq('submission_status', 'pending_review'),
+        supabase.from('question_sets').select('id, code, name, programming_language, difficulty, is_active'),
       ]);
 
       return jsonResponse({
@@ -71,6 +73,7 @@ Deno.serve(async (req) => {
         announcements: announcements ?? [],
         reset_audit_logs: resetLogs ?? [],
         pending_reviews: pendingProgress ?? [],
+        question_sets: questionSets ?? [],
       });
     }
 

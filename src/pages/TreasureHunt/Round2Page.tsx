@@ -16,6 +16,7 @@ export function Round2Page() {
   const { state, refreshState } = useParticipant();
   const navigate = useNavigate();
 
+  const [singleAnswer, setSingleAnswer] = useState('');
   const [operatorInput, setOperatorInput] = useState('');
   const [remainderInput, setRemainderInput] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -30,6 +31,8 @@ export function Round2Page() {
   const clue1 = state?.clues?.find((c) => c.round_number === 1);
   const clue2 = state?.clues?.find((c) => c.round_number === 2);
   const isCompleted = roundProgress?.status === 'completed' || Boolean(clue2);
+  const isDualMode = question?.answer_type === 'dual';
+  const mcqOptions = question?.puzzle_payload?.options ?? [];
 
   const operatorLabel = question?.puzzle_payload?.operator_label ?? 'Operator';
   const secondLabel = question?.puzzle_payload?.second_label ?? 'Required Remainder';
@@ -39,8 +42,18 @@ export function Round2Page() {
   const handleOpenConfirm = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    if (!operatorInput.trim() || !remainderInput.trim()) {
-      setErrorMsg('Please enter both the operator and the required remainder before submitting.');
+    if (isDualMode) {
+      if (!operatorInput.trim() || !remainderInput.trim()) {
+        setErrorMsg('Please enter both the operator and the required remainder before submitting.');
+        setShakeKey((k) => k + 1);
+        return;
+      }
+    } else if (!singleAnswer.trim()) {
+      setErrorMsg(
+        mcqOptions.length > 0
+          ? 'Please select one of the options before submitting.'
+          : 'Please enter your answer before submitting.',
+      );
       setShakeKey((k) => k + 1);
       return;
     }
@@ -57,11 +70,19 @@ export function Round2Page() {
     pendingSubmissionIdRef.current = submissionId;
 
     try {
-      const res = await apiClient.submitRoundAnswer(2, {
-        operator: operatorInput.trim(),
-        remainder: remainderInput.trim(),
-        submission_id: submissionId,
-      });
+      const res = await apiClient.submitRoundAnswer(
+        2,
+        isDualMode
+          ? {
+              operator: operatorInput.trim(),
+              remainder: remainderInput.trim(),
+              submission_id: submissionId,
+            }
+          : {
+              answer: singleAnswer.trim(),
+              submission_id: submissionId,
+            },
+      );
       await refreshState();
       setConfirmOpen(false);
       pendingSubmissionIdRef.current = null;
@@ -183,40 +204,93 @@ export function Round2Page() {
               >
                 <SingleAttemptWarningBanner />
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {isDualMode ? (
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1.5 block font-mono text-xs font-semibold uppercase tracking-wider text-[#FFAB69]">
+                        {operatorLabel} <span className="text-[#FF8239]">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={operatorInput}
+                        disabled={submitting}
+                        onChange={(e) => {
+                          pendingSubmissionIdRef.current = null;
+                          setOperatorInput(e.target.value);
+                        }}
+                        placeholder={operatorPlaceholder}
+                        className="cyber-input min-h-[48px] w-full rounded-xl px-4 py-3 font-mono text-base"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block font-mono text-xs font-semibold uppercase tracking-wider text-[#FFAB69]">
+                        {secondLabel} <span className="text-[#FF8239]">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={remainderInput}
+                        disabled={submitting}
+                        onChange={(e) => {
+                          pendingSubmissionIdRef.current = null;
+                          setRemainderInput(e.target.value);
+                        }}
+                        placeholder={secondPlaceholder}
+                        className="cyber-input min-h-[48px] w-full rounded-xl px-4 py-3 font-mono text-base"
+                      />
+                    </div>
+                  </div>
+                ) : mcqOptions.length > 0 ? (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {mcqOptions.map((opt) => {
+                      const active = singleAnswer === opt.value;
+                      return (
+                        <button
+                          key={opt.label}
+                          type="button"
+                          disabled={submitting}
+                          onClick={() => {
+                            pendingSubmissionIdRef.current = null;
+                            setErrorMsg(null);
+                            setSingleAnswer(opt.value);
+                          }}
+                          className={`flex min-h-[56px] items-center gap-3 rounded-xl border px-4 py-3 text-left transition-all ${
+                            active
+                              ? 'border-[#FF8239] bg-[#FF8239]/15 text-[#FFF4EA] shadow-[0_0_20px_rgba(255,130,57,0.28)]'
+                              : 'border-[rgba(255,130,57,0.28)] bg-[#09090A] text-[#C8BDB5] hover:border-[#FF8239]/70 hover:text-[#FFF4EA]'
+                          }`}
+                        >
+                          <span
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border font-display text-xs font-bold ${
+                              active
+                                ? 'border-[#FF8239] bg-[#FF8239] text-[#09090A]'
+                                : 'border-[rgba(255,130,57,0.35)] bg-[#191512] text-[#FFAB69]'
+                            }`}
+                          >
+                            {opt.label}
+                          </span>
+                          <span className="font-mono text-sm font-medium sm:text-base">{opt.display}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
                   <div>
                     <label className="mb-1.5 block font-mono text-xs font-semibold uppercase tracking-wider text-[#FFAB69]">
-                      {operatorLabel} <span className="text-[#FF8239]">*</span>
+                      Your Answer <span className="text-[#FF8239]">*</span>
                     </label>
                     <input
                       type="text"
-                      value={operatorInput}
+                      value={singleAnswer}
                       disabled={submitting}
                       onChange={(e) => {
                         pendingSubmissionIdRef.current = null;
-                        setOperatorInput(e.target.value);
+                        setSingleAnswer(e.target.value);
                       }}
-                      placeholder={operatorPlaceholder}
+                      placeholder="Enter concept or operator..."
                       className="cyber-input min-h-[48px] w-full rounded-xl px-4 py-3 font-mono text-base"
                     />
                   </div>
-                  <div>
-                    <label className="mb-1.5 block font-mono text-xs font-semibold uppercase tracking-wider text-[#FFAB69]">
-                      {secondLabel} <span className="text-[#FF8239]">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={remainderInput}
-                      disabled={submitting}
-                      onChange={(e) => {
-                        pendingSubmissionIdRef.current = null;
-                        setRemainderInput(e.target.value);
-                      }}
-                      placeholder={secondPlaceholder}
-                      className="cyber-input min-h-[48px] w-full rounded-xl px-4 py-3 font-mono text-base"
-                    />
-                  </div>
-                </div>
+                )}
 
                 <div className="flex justify-end">
                   <PixelButton
@@ -244,7 +318,13 @@ export function Round2Page() {
             open={confirmOpen}
             submitting={submitting}
             roundNumber={2}
-            summaryText={`${operatorLabel}: ${operatorInput.trim()} | ${secondLabel}: ${remainderInput.trim()}`}
+            summaryText={
+              isDualMode
+                ? `${operatorLabel}: ${operatorInput.trim()} | ${secondLabel}: ${remainderInput.trim()}`
+                : `Selected Answer: ${
+                    mcqOptions.find((o) => o.value === singleAnswer)?.display ?? singleAnswer.trim()
+                  }`
+            }
             onReview={() => setConfirmOpen(false)}
             onConfirm={handleConfirmSubmission}
           />

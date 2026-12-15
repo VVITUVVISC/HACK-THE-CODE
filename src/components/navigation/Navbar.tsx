@@ -142,7 +142,7 @@ export function Navbar() {
               animate={{ x: 0, opacity: 1 }}
               exit={{ x: '100%', opacity: 0 }}
               transition={{ type: 'spring', damping: 28, stiffness: 280 }}
-              className="fixed right-0 top-[68px] z-50 flex max-h-[calc(100vh-68px)] w-[min(86vw,340px)] flex-col overflow-y-auto border-b border-l border-[#FF8239]/35 bg-[#0C0908]/98 p-5 shadow-[-12px_12px_40px_rgba(255,130,57,0.18)] backdrop-blur-xl lg:hidden"
+              className="fixed right-0 top-[68px] z-50 flex max-h-[calc(100vh-68px)] min-h-[calc(100vh-68px)] w-[min(86vw,340px)] flex-col overflow-y-auto border-b border-l border-[#FF8239]/35 bg-[#09090A] p-5 shadow-[-12px_12px_40px_rgba(255,130,57,0.22)] lg:hidden"
             >
               <div className="mb-4 flex items-center justify-between border-b border-[rgba(255,130,57,0.2)] pb-3">
                 <span className="font-display text-xs font-bold tracking-widest text-[#FFAB69]">

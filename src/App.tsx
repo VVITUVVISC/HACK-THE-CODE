@@ -20,6 +20,7 @@ import { InstructionsPage } from './pages/Instructions/InstructionsPage';
 import { LeaderboardPage } from './pages/Leaderboard/LeaderboardPage';
 import { RegistrationPage } from './pages/Registration/RegistrationPage';
 import { ResultsPage } from './pages/Results/ResultsPage';
+import { CongratulationsPage } from './pages/Results/CongratulationsPage';
 import { SelectLanguagePage } from './pages/LanguageSelection/SelectLanguagePage';
 import { HuntRedirectPage } from './pages/TreasureHunt/HuntRedirectPage';
 import { Round1Page } from './pages/TreasureHunt/Round1Page';
@@ -62,6 +63,7 @@ function AnimatedRoutes() {
             <Route path="/hunt/round-1" element={<Round1Page />} />
             <Route path="/hunt/round-2" element={<Round2Page />} />
             <Route path="/hunt/round-3" element={<Round3Page />} />
+            <Route path="/hunt/congratulations" element={<CongratulationsPage />} />
 
             {/* Admin Routes */}
             <Route path="/admin/login" element={<AdminLoginPage />} />

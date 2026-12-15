@@ -5,6 +5,7 @@ import {
   injectCOrJavaInputs,
   runInConfiguredSandbox,
   validateCOrJavaSubmission,
+  type GuidedValidationSpec,
 } from '../server/cJavaSandbox';
 import { normalizeOperator, normalizeRemainder, validateRound2DualAnswer } from '../server/round2Validator';
 import { validateFinalSubmission, type HiddenTestCase } from '../server/safePythonEval';
@@ -12,16 +13,15 @@ import { validateFinalSubmission, type HiddenTestCase } from '../server/safePyth
 interface SeedQuestionSet {
   code: string;
   difficulty: string;
+  programming_language: 'c' | 'java' | 'python';
   round1: { correct_answer: string };
-  round2: { operator_answers: string[]; remainder_answers: string[] };
+  round2: { correct_answer: string; answer_type: string };
   round3: {
     target_line_number: number;
     expected_output: string;
-    variants: {
-      c: { initial_code: string; corrected_code: string };
-      java: { initial_code: string; corrected_code: string };
-      python: { initial_code: string; corrected_code: string };
-    };
+    initial_code: string;
+    corrected_code: string;
+    guided_spec?: GuidedValidationSpec;
     hidden_test_cases: HiddenTestCase[];
   };
 }
@@ -60,19 +60,24 @@ describe('Round 2 dual operator + remainder validator (Section 10A)', () => {
   });
 });
 
-describe('10 multi-language question sets in TypeScript judge', () => {
+describe('30 easy multi-language question sets in TypeScript judge & Guided Validator', () => {
   const seedRaw = fs.readFileSync(path.join(process.cwd(), 'supabase', 'seed_data.json'), 'utf-8');
   const seed = JSON.parse(seedRaw) as { question_sets: SeedQuestionSet[] };
 
-  it('contains 10 linked sets with matching C/Java/Python target lines and verified Python solutions', () => {
-    expect(seed.question_sets).toHaveLength(10);
+  it('contains 30 linked easy sets (10 C, 10 Java, 10 Python) verified end-to-end', async () => {
+    expect(seed.question_sets).toHaveLength(30);
 
-    for (const qs of seed.question_sets) {
+    const cSets = seed.question_sets.filter((s) => s.programming_language === 'c');
+    const javaSets = seed.question_sets.filter((s) => s.programming_language === 'java');
+    const pySets = seed.question_sets.filter((s) => s.programming_language === 'python');
+    expect(cSets).toHaveLength(10);
+    expect(javaSets).toHaveLength(10);
+    expect(pySets).toHaveLength(10);
+
+    for (const qs of pySets) {
       const r3 = qs.round3;
-      const py = r3.variants.python;
-
       const buggyCheck = validateFinalSubmission(
-        py.initial_code,
+        r3.initial_code,
         r3.expected_output,
         r3.expected_output,
         r3.hidden_test_cases,
@@ -80,7 +85,7 @@ describe('10 multi-language question sets in TypeScript judge', () => {
       expect(buggyCheck.passed, `${qs.code} initial buggy code unexpectedly passed`).toBe(false);
 
       const fixedCheck = validateFinalSubmission(
-        py.corrected_code,
+        r3.corrected_code,
         r3.expected_output,
         r3.expected_output,
         r3.hidden_test_cases,
@@ -95,6 +100,56 @@ describe('10 multi-language question sets in TypeScript judge', () => {
         r3.hidden_test_cases,
       );
       expect(hardcodedCheck.passed).toBe(false);
+    }
+
+    for (const qs of [...cSets, ...javaSets]) {
+      const r3 = qs.round3;
+      const guidedContext = {
+        initialCode: r3.initial_code,
+        targetLineNumber: r3.target_line_number,
+        guidedSpec: r3.guided_spec!,
+        defaultInputs: r3.hidden_test_cases[0]?.inputs,
+      };
+
+      const runPreview = await runInConfiguredSandbox({
+        language: qs.programming_language as 'c' | 'java',
+        code: r3.corrected_code,
+        guidedContext,
+      });
+      expect(runPreview.status, `${qs.code} preview run failed`).toBe('ok');
+      expect(runPreview.mode).toBe('guided_validation');
+      expect(runPreview.stdout.trim()).toBe(r3.expected_output);
+
+      const buggySubmit = await validateCOrJavaSubmission({
+        language: qs.programming_language as 'c' | 'java',
+        submittedCode: r3.initial_code,
+        submittedWord: r3.expected_output,
+        expectedOutput: r3.expected_output,
+        hiddenTestCases: r3.hidden_test_cases,
+        guidedContext,
+      });
+      expect(buggySubmit.status, `${qs.code} buggy submit should fail`).toBe('failed');
+
+      const fixedSubmit = await validateCOrJavaSubmission({
+        language: qs.programming_language as 'c' | 'java',
+        submittedCode: r3.corrected_code,
+        submittedWord: r3.expected_output,
+        expectedOutput: r3.expected_output,
+        hiddenTestCases: r3.hidden_test_cases,
+        guidedContext,
+      });
+      expect(fixedSubmit.status, `${qs.code} fixed submit failed: ${fixedSubmit.error ?? ''}`).toBe('passed');
+      expect(fixedSubmit.mode).toBe('guided_validation');
+
+      const wrongWordSubmit = await validateCOrJavaSubmission({
+        language: qs.programming_language as 'c' | 'java',
+        submittedCode: r3.corrected_code,
+        submittedWord: 'WRONGWORD',
+        expectedOutput: r3.expected_output,
+        hiddenTestCases: r3.hidden_test_cases,
+        guidedContext,
+      });
+      expect(wrongWordSubmit.status).toBe('failed');
     }
   });
 });

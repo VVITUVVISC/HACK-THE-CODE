@@ -1,4 +1,4 @@
-import { runInConfiguredSandbox } from '../_shared/cJavaSandbox.ts';
+import { runInConfiguredSandbox, type GuidedContext, type GuidedValidationSpec } from '../_shared/cJavaSandbox.ts';
 import { corsHeaders, errorResponse, jsonResponse } from '../_shared/cors.ts';
 import { getAdminClient, verifyParticipantSession } from '../_shared/supabaseAdmin.ts';
 
@@ -16,7 +16,7 @@ Deno.serve(async (req) => {
     const code = String(body.code ?? '');
 
     if (language !== 'c' && language !== 'java') {
-      return errorResponse('Remote sandbox execution supports C and Java. Python executes in-browser.', 400);
+      return errorResponse('Remote execution endpoint supports C and Java. Python runs in-browser.', 400);
     }
     if (!code.trim()) return errorResponse('Code cannot be empty.', 400);
 
@@ -40,7 +40,7 @@ Deno.serve(async (req) => {
 
     const { data: rp3 } = await supabase
       .from('round_progress')
-      .select('status')
+      .select('status, question_id')
       .eq('attempt_id', attempt.id)
       .eq('round_number', 3)
       .single();
@@ -49,12 +49,35 @@ Deno.serve(async (req) => {
       return errorResponse('Round 3 is still locked.', 403);
     }
 
+    const [{ data: q3 }, { data: ans3 }] = await Promise.all([
+      supabase.from('questions').select('initial_code, language_variants').eq('id', rp3.question_id).single(),
+      supabase
+        .from('question_answers')
+        .select('target_line_number, guided_spec, hidden_test_cases')
+        .eq('question_id', rp3.question_id)
+        .single(),
+    ]);
+
+    let guidedContext: GuidedContext | undefined;
+    if (q3 && ans3?.guided_spec && (ans3.guided_spec as GuidedValidationSpec)?.kind) {
+      const variants = (q3.language_variants ?? {}) as Record<string, { initial_code?: string }>;
+      const initialCode = variants[language]?.initial_code ?? q3.initial_code ?? '';
+      const hidden = (ans3.hidden_test_cases as Array<{ inputs: Record<string, unknown> }>) ?? [];
+      guidedContext = {
+        initialCode,
+        targetLineNumber: Number(ans3.target_line_number ?? 1),
+        guidedSpec: ans3.guided_spec as GuidedValidationSpec,
+        defaultInputs: hidden[0]?.inputs ?? {},
+      };
+    }
+
     const result = await runInConfiguredSandbox({
       language,
       code,
       pistonUrl: Deno.env.get('PISTON_URL') ?? undefined,
       judge0Url: Deno.env.get('JUDGE0_URL') ?? undefined,
       judge0ApiKey: Deno.env.get('JUDGE0_API_KEY') ?? undefined,
+      guidedContext,
     });
 
     return jsonResponse(result);

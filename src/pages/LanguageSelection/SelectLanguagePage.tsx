@@ -85,8 +85,11 @@ export function SelectLanguagePage() {
       navigate(`/hunt/round-${state.attempt.current_round}`, { replace: true });
       return;
     }
+    if (state.attempt?.status === 'completed') {
+      navigate('/hunt/congratulations', { replace: true });
+      return;
+    }
     if (
-      state.attempt?.status === 'completed' ||
       state.attempt?.status === 'time_expired' ||
       state.attempt?.status === 'eliminated' ||
       state.attempt?.status === 'disqualified'

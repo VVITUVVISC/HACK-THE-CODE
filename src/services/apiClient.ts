@@ -296,6 +296,9 @@ export const apiClient = {
       test_results?: Array<{ caseIndex: number; passed: boolean; actual: string; expected: string; error?: string }>;
       total_score?: number;
       time_taken_seconds?: number;
+      treasure_word?: string | null;
+      question_set_code?: string | null;
+      mode?: 'sandbox' | 'guided_validation';
     }>('submit-final-code', {
       method: 'POST',
       body: { code, treasure_word: treasureWord, submission_id: submissionId },

@@ -98,6 +98,8 @@ export interface AttemptInfo {
   id: string;
   participant_id: string;
   question_set_id: string;
+  question_set_code?: string | null;
+  question_set_name?: string | null;
   attempt_number: number;
   status: AttemptStatus;
   current_round: 1 | 2 | 3;
@@ -141,13 +143,14 @@ export interface PublicQuestion {
     type?: string;
     tiles?: string[];
     items?: string[];
+    options?: Array<{ label: string; value: string; display: string }>;
     badge?: string;
     operator_label?: string;
     second_label?: string;
     operator_placeholder?: string;
     second_placeholder?: string;
   };
-  answer_type: 'number' | 'text' | 'dual' | 'code';
+  answer_type: 'number' | 'text' | 'multiple_choice' | 'dual' | 'code';
   hint_enabled: boolean;
   hint_penalty_override: number | null;
   initial_code: string | null;
@@ -157,6 +160,7 @@ export interface PublicQuestion {
 
 export interface CodeExecutionResult {
   configured: boolean;
+  mode?: 'sandbox' | 'guided_validation';
   status: 'ok' | 'compile_error' | 'runtime_error' | 'timeout' | 'unconfigured' | 'service_error';
   stdout: string;
   stderr: string;
@@ -184,6 +188,7 @@ export interface AttemptStateResponse {
   questions?: PublicQuestion[];
   clues?: UnlockedClue[];
   hints_used?: UsedHint[];
+  treasure_word?: string | null;
   remaining_seconds?: number;
   server_now: string;
   competition_status: CompetitionStatus;

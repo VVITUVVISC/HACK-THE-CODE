@@ -140,6 +140,11 @@ export function LeaderboardPage() {
                       <p className="mt-2 font-mono text-base font-bold text-[#FFF4EA]">
                         {entry.anonymous_id}
                       </p>
+                      {entry.selected_language && (
+                        <span className="mt-1 inline-block rounded-md border border-[#FF8239]/40 bg-[#FF8239]/10 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#FFAB69]">
+                          {entry.selected_language}
+                        </span>
+                      )}
                       <p className="text-gradient-orange mt-3 font-display text-3xl font-black">
                         {entry.total_score} PTS
                       </p>
@@ -165,6 +170,7 @@ export function LeaderboardPage() {
                     <tr>
                       <th className="px-5 py-3.5">Rank</th>
                       <th className="px-5 py-3.5">Participant ID</th>
+                      <th className="px-5 py-3.5">Language</th>
                       <th className="px-5 py-3.5">Score</th>
                       <th className="px-5 py-3.5">Completed Rounds</th>
                       <th className="px-5 py-3.5">Time Taken</th>
@@ -175,6 +181,9 @@ export function LeaderboardPage() {
                       <tr key={row.anonymous_id} className="transition-colors hover:bg-[#241C17]/60">
                         <td className="px-5 py-3.5 font-bold text-[#FF8239]">#{row.rank}</td>
                         <td className="px-5 py-3.5 text-[#FFF4EA]">{row.anonymous_id}</td>
+                        <td className="px-5 py-3.5 font-bold uppercase text-[#FFAB69]">
+                          {row.selected_language ?? '—'}
+                        </td>
                         <td className="px-5 py-3.5 font-bold text-[#FFAB69]">{row.total_score}</td>
                         <td className="px-5 py-3.5 text-[#C8BDB5]">{row.completed_rounds} / 3</td>
                         <td className="px-5 py-3.5 text-[#C8BDB5]">

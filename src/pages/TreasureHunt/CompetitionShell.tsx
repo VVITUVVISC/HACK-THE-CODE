@@ -37,8 +37,11 @@ export function CompetitionShell({ roundNumber, children }: CompetitionShellProp
       navigate('/instructions', { replace: true });
       return;
     }
+    if (state.attempt.status === 'completed') {
+      navigate('/hunt/congratulations', { replace: true });
+      return;
+    }
     if (
-      state.attempt.status === 'completed' ||
       state.attempt.status === 'time_expired' ||
       state.attempt.status === 'eliminated' ||
       state.attempt.status === 'disqualified'
@@ -115,9 +118,9 @@ export function CompetitionShell({ roundNumber, children }: CompetitionShellProp
                 )}
               </p>
             </div>
-            <div className="hidden items-center gap-1.5 rounded-xl border border-[rgba(255,130,57,0.3)] bg-[#191512] px-3 py-1 font-mono text-xs sm:flex">
+            <div className="flex items-center gap-1.5 rounded-xl border border-[rgba(255,130,57,0.3)] bg-[#191512] px-2.5 py-1 font-mono text-[11px] sm:px-3 sm:text-xs">
               <Sparkles className="h-3.5 w-3.5 text-[#FF8239]" />
-              <span className="text-[#C8BDB5]">SCORE:</span>
+              <span className="hidden text-[#C8BDB5] sm:inline">SCORE:</span>
               <span className="font-bold text-[#FFAB69]">{state.attempt.total_score}</span>
             </div>
           </div>

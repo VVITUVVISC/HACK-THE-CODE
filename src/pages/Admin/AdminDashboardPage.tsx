@@ -149,16 +149,16 @@ export function AdminDashboardPage() {
 
   const statCards = [
     { label: 'Total Registered', value: stats.totalRegistered, icon: Users, color: '#FF8239' },
-    { label: 'Active Hunts', value: stats.active, icon: Activity, color: '#4ADE80' },
-    { label: 'Successful Finishers', value: stats.finishers, icon: Trophy, color: '#FBBF24' },
-    { label: 'Eliminated Players', value: stats.eliminated, icon: TimerOff, color: '#FF5757' },
+    { label: 'Currently Playing', value: stats.active, icon: Activity, color: '#4ADE80' },
+    { label: 'Round 1 Completed', value: stats.r1, icon: CheckCircle2, color: '#FFAB69' },
+    { label: 'Round 2 Completed', value: stats.r2, icon: CheckCircle2, color: '#FF8239' },
+    { label: 'Round 3 Completed', value: stats.r3, icon: CheckCircle2, color: '#4ADE80' },
+    { label: 'Successfully Completed', value: stats.finishers, icon: Trophy, color: '#FBBF24' },
+    { label: 'Eliminated', value: stats.eliminated, icon: TimerOff, color: '#FF5757' },
+    { label: 'Time Expired', value: stats.expired, icon: Hourglass, color: '#F59E0B' },
+    { label: 'Pending Technical Review', value: stats.pendingReviews, icon: RefreshCw, color: '#FF8239' },
     { label: 'C / Java / Python', value: `${stats.langCounts.c} / ${stats.langCounts.java} / ${stats.langCounts.python}`, icon: Award, color: '#FFAB69' },
-    { label: 'Unselected Lang', value: stats.langCounts.unselected, icon: Hourglass, color: '#C8BDB5' },
-    { label: 'Time Expired', value: stats.expired, icon: TimerOff, color: '#F59E0B' },
-    { label: 'Pending Review', value: stats.pendingReviews, icon: RefreshCw, color: '#FF8239' },
-    { label: 'Round 1 / 2 / 3 Pass', value: `${stats.r1} / ${stats.r2} / ${stats.r3}`, icon: CheckCircle2, color: '#4ADE80' },
-    { label: 'Elim. R1 / R2 / R3', value: `${stats.eliminatedR1} / ${stats.eliminatedR2} / ${stats.eliminatedR3}`, icon: TrendingUp, color: '#FF5757' },
-    { label: 'Highest Eligible Score', value: stats.highestScore, icon: Award, color: '#FF8239' },
+    { label: 'Highest Eligible Score', value: stats.highestScore, icon: TrendingUp, color: '#FF8239' },
     { label: 'Avg Finish Time', value: formatDurationSeconds(stats.avgTime), icon: Clock, color: '#FF9959' },
   ];
 

@@ -100,7 +100,12 @@ export function ThreeCanvasHost({
     };
     resize();
 
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+    let roRaf = 0;
+    const onResizeObserved = () => {
+      cancelAnimationFrame(roRaf);
+      roRaf = requestAnimationFrame(resize);
+    };
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResizeObserved) : null;
     ro?.observe(container);
 
     let isVisible = true;
@@ -143,6 +148,7 @@ export function ThreeCanvasHost({
 
     return () => {
       cancelAnimationFrame(rafId);
+      cancelAnimationFrame(roRaf);
       ro?.disconnect();
       io?.disconnect();
       window.removeEventListener('pointermove', onPointerMove);

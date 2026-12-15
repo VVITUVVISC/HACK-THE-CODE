@@ -6,6 +6,8 @@ import type { Plugin } from 'vite';
 import {
   runInConfiguredSandbox,
   validateCOrJavaSubmission,
+  type GuidedContext,
+  type GuidedValidationSpec,
   type SandboxLanguage,
 } from './cJavaSandbox';
 import { validateRound2DualAnswer } from './round2Validator';
@@ -72,6 +74,7 @@ interface SeedFileData {
     code: string;
     name: string;
     difficulty: string;
+    programming_language?: string;
     description: string;
     round1: {
       title: string;
@@ -102,11 +105,14 @@ interface SeedFileData {
     round3: {
       title: string;
       description: string;
+      initial_code?: string;
+      corrected_code?: string;
+      guided_spec?: GuidedValidationSpec;
       hint_text: string;
       expected_output: string;
       target_line_number: number;
       hidden_test_cases: Array<{ inputs: Record<string, unknown>; expected_output: string }>;
-      variants: Record<'c' | 'java' | 'python', { initial_code: string; corrected_code: string }>;
+      variants?: Partial<Record<'c' | 'java' | 'python', { initial_code: string; corrected_code: string }>>;
     };
   }>;
 }
@@ -115,19 +121,20 @@ function buildQuestionCatalog(seed: SeedFileData, now: string) {
   const question_sets: Array<Record<string, unknown>> = [];
   const questions: Array<Record<string, unknown>> = [];
   const question_answers: Array<Record<string, unknown>> = [];
-  let setAId = '';
+  let defaultSetId = '';
 
   for (const qs of seed.question_sets) {
     const setId = crypto.randomUUID();
-    if (qs.code === 'SET_A') setAId = setId;
+    const lang = (qs.programming_language ?? 'python').toLowerCase();
+    if (!defaultSetId && qs.difficulty === 'easy') defaultSetId = setId;
     question_sets.push({
       id: setId,
       code: qs.code,
       name: qs.name,
       difficulty: qs.difficulty,
       description: qs.description,
-      programming_language: 'c,java,python',
-      is_active: true,
+      programming_language: lang,
+      is_active: qs.difficulty === 'easy',
       created_at: now,
     });
 
@@ -147,8 +154,8 @@ function buildQuestionCatalog(seed: SeedFileData, now: string) {
       points_override: null,
       incorrect_penalty_override: null,
       initial_code: null,
-      programming_language: 'c,java,python',
-      is_active: true,
+      programming_language: lang,
+      is_active: qs.difficulty === 'easy',
     });
     question_answers.push({
       id: crypto.randomUUID(),
@@ -176,8 +183,8 @@ function buildQuestionCatalog(seed: SeedFileData, now: string) {
       points_override: null,
       incorrect_penalty_override: null,
       initial_code: null,
-      programming_language: 'c,java,python',
-      is_active: true,
+      programming_language: lang,
+      is_active: qs.difficulty === 'easy',
     });
     question_answers.push({
       id: crypto.randomUUID(),
@@ -192,16 +199,19 @@ function buildQuestionCatalog(seed: SeedFileData, now: string) {
     });
 
     const variants = qs.round3.variants;
-    const publicVariants = {
-      c: { initial_code: variants.c.initial_code },
-      java: { initial_code: variants.java.initial_code },
-      python: { initial_code: variants.python.initial_code },
-    };
-    const privateVariants = {
-      c: { corrected_code: variants.c.corrected_code },
-      java: { corrected_code: variants.java.corrected_code },
-      python: { corrected_code: variants.python.corrected_code },
-    };
+    const resolvedInitialCode =
+      qs.round3.initial_code ??
+      variants?.[lang as 'c' | 'java' | 'python']?.initial_code ??
+      variants?.python?.initial_code ??
+      '';
+    const resolvedCorrectedCode =
+      qs.round3.corrected_code ??
+      variants?.[lang as 'c' | 'java' | 'python']?.corrected_code ??
+      variants?.python?.corrected_code ??
+      '';
+    const publicVariants = variants
+      ? Object.fromEntries(Object.entries(variants).map(([k, v]) => [k, { initial_code: v?.initial_code ?? '' }]))
+      : { [lang]: { initial_code: resolvedInitialCode } };
 
     const r3Id = crypto.randomUUID();
     questions.push({
@@ -218,10 +228,10 @@ function buildQuestionCatalog(seed: SeedFileData, now: string) {
       hint_penalty_override: null,
       points_override: null,
       incorrect_penalty_override: null,
-      initial_code: variants.python.initial_code,
+      initial_code: resolvedInitialCode,
       language_variants: publicVariants,
-      programming_language: 'c,java,python',
-      is_active: true,
+      programming_language: lang,
+      is_active: qs.difficulty === 'easy',
     });
     question_answers.push({
       id: crypto.randomUUID(),
@@ -231,15 +241,15 @@ function buildQuestionCatalog(seed: SeedFileData, now: string) {
       clue_title: 'FINAL TREASURE',
       clue_text: `Output: ${qs.round3.expected_output}`,
       explanation: `Fix Line ${qs.round3.target_line_number} to unlock ${qs.round3.expected_output}.`,
-      corrected_code: variants.python.corrected_code,
-      language_answers: privateVariants,
+      corrected_code: resolvedCorrectedCode,
+      guided_spec: qs.round3.guided_spec ?? null,
       expected_output: qs.round3.expected_output,
       hidden_test_cases: qs.round3.hidden_test_cases,
       target_line_number: qs.round3.target_line_number,
     });
   }
 
-  return { question_sets, questions, question_answers, setAId };
+  return { question_sets, questions, question_answers, defaultSetId };
 }
 
 function buildInitialDb(rootDir: string): LocalDb {
@@ -248,7 +258,7 @@ function buildInitialDb(rootDir: string): LocalDb {
   const now = new Date().toISOString();
   const eventId = crypto.randomUUID();
 
-  const { question_sets, questions, question_answers, setAId } = buildQuestionCatalog(seed, now);
+  const { question_sets, questions, question_answers, defaultSetId } = buildQuestionCatalog(seed, now);
 
   const adminUsers: LocalDb['admin_users'] = [];
   if (process.env.DEV_ADMIN_EMAIL && process.env.DEV_ADMIN_PASSWORD) {
@@ -264,7 +274,7 @@ function buildInitialDb(rootDir: string): LocalDb {
   }
 
   return {
-    schema_version: 2,
+    schema_version: 3,
     admin_users: adminUsers,
     admin_sessions: {},
     event: { id: eventId, ...seed.event, is_active: true, created_at: now, updated_at: now },
@@ -282,14 +292,14 @@ function buildInitialDb(rootDir: string): LocalDb {
       round3_points: 50,
       hint_penalty: 10,
       incorrect_penalty: 0,
-      question_assignment_mode: 'random',
-      selected_question_set_id: setAId,
-      selected_difficulty: null,
+      question_assignment_mode: 'random_by_difficulty',
+      selected_question_set_id: defaultSetId,
+      selected_difficulty: 'easy',
       leaderboard_visible: true,
       leaderboard_frozen: false,
       results_published: false,
       leaderboard_limit: null,
-      require_name: false,
+      require_name: true,
       require_department: false,
       require_college: false,
       enabled_languages: ['c', 'java', 'python'],
@@ -330,16 +340,20 @@ function loadDb(rootDir: string, dbPath: string): LocalDb {
     return fresh;
   }
   const db = JSON.parse(fs.readFileSync(dbPath, 'utf-8')) as LocalDb;
-  if (!db.schema_version || db.schema_version < 2) {
+  if (!db.schema_version || db.schema_version < 3) {
     const seedRaw = fs.readFileSync(path.join(rootDir, 'supabase', 'seed_data.json'), 'utf-8');
     const seed = JSON.parse(seedRaw);
     const catalog = buildQuestionCatalog(seed, new Date().toISOString());
-    db.schema_version = 2;
+    db.schema_version = 3;
     db.question_sets = catalog.question_sets;
     db.questions = catalog.questions;
     db.question_answers = catalog.question_answers;
     db.settings.enabled_languages = db.settings.enabled_languages ?? ['c', 'java', 'python'];
     db.settings.single_attempt_elimination = true;
+    db.settings.require_name = true;
+    db.settings.question_assignment_mode = 'random_by_difficulty';
+    db.settings.selected_difficulty = 'easy';
+    db.settings.selected_question_set_id = catalog.defaultSetId;
     db.settings.rules_json = seed.default_rules;
     db.settings.faqs_json = seed.default_faqs;
     db.event = { ...db.event, ...seed.event };
@@ -485,9 +499,13 @@ export function localApiPlugin(rootDir: string): Plugin {
           };
 
           if (route === 'register-participant' && req.method === 'POST') {
+            const fullName = String(body.full_name ?? '').trim();
             const email = String(body.email ?? '').trim().toLowerCase();
             const roll = String(body.roll_number ?? '').trim().toUpperCase();
             const year = String(body.year_of_study ?? '').trim();
+            if (!fullName || fullName.length < 2) {
+              return sendJson(res, 400, { error: 'Please enter your full name.' });
+            }
             if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
               return sendJson(res, 400, { error: 'Please enter a valid email address.' });
             }
@@ -503,6 +521,9 @@ export function localApiPlugin(rootDir: string): Plugin {
               if (String(existingByRoll.email).toLowerCase() === email) {
                 if (existingByRoll.is_disqualified) {
                   return sendJson(res, 403, { error: 'This participant has been disqualified by the organizers.' });
+                }
+                if (!existingByRoll.full_name && fullName.length >= 2) {
+                  existingByRoll.full_name = fullName;
                 }
                 const sessionToken = crypto.randomBytes(32).toString('hex');
                 existingByRoll.session_token_hash = hashToken(sessionToken);
@@ -545,7 +566,7 @@ export function localApiPlugin(rootDir: string): Plugin {
               email,
               roll_number: roll,
               year_of_study: year,
-              full_name: body.full_name ? String(body.full_name).trim() : null,
+              full_name: fullName,
               department: body.department ? String(body.department).trim() : null,
               college_name: body.college_name ? String(body.college_name).trim() : null,
               preferred_language: null,
@@ -631,12 +652,26 @@ export function localApiPlugin(rootDir: string): Plugin {
               return sendJson(res, 403, { error: 'Round 3 is still locked.' });
             }
 
+            const q3 = db.questions.find((q) => q.id === rp3.question_id);
+            const ans3 = q3 ? db.question_answers.find((a) => a.question_id === q3.id) : null;
+            let guidedContext: GuidedContext | undefined;
+            if (ans3?.guided_spec && q3?.initial_code) {
+              const hiddenArr = (ans3.hidden_test_cases as Array<{ inputs?: Record<string, unknown> }>) ?? [];
+              guidedContext = {
+                initialCode: String(q3.initial_code),
+                targetLineNumber: Number(ans3.target_line_number ?? 1),
+                guidedSpec: ans3.guided_spec as GuidedValidationSpec,
+                defaultInputs: hiddenArr[0]?.inputs ?? undefined,
+              };
+            }
+
             const result = await runInConfiguredSandbox({
               language: language as SandboxLanguage,
               code,
               pistonUrl: process.env.PISTON_URL,
               judge0Url: process.env.JUDGE0_URL,
               judge0ApiKey: process.env.JUDGE0_API_KEY,
+              guidedContext,
             });
             return sendJson(res, 200, result);
           }
@@ -674,15 +709,19 @@ export function localApiPlugin(rootDir: string): Plugin {
             }
 
             let pool = db.question_sets.filter((s) => s.is_active);
+            const langPool = pool.filter(
+              (s) => String(s.programming_language ?? '').toLowerCase() === requestedLang,
+            );
+            if (langPool.length > 0) {
+              pool = langPool;
+            }
+            const easyPool = pool.filter((s) => s.difficulty === (db.settings.selected_difficulty ?? 'easy'));
             if (db.settings.question_assignment_mode === 'same' && db.settings.selected_question_set_id) {
               const exact = pool.filter((s) => s.id === db.settings.selected_question_set_id);
               if (exact.length) pool = exact;
-            } else if (
-              db.settings.question_assignment_mode === 'random_by_difficulty' &&
-              db.settings.selected_difficulty
-            ) {
-              const byDiff = pool.filter((s) => s.difficulty === db.settings.selected_difficulty);
-              if (byDiff.length) pool = byDiff;
+              else if (easyPool.length) pool = easyPool;
+            } else if (easyPool.length > 0) {
+              pool = easyPool;
             }
             const chosenSet =
               db.settings.question_assignment_mode === 'same'
@@ -702,6 +741,8 @@ export function localApiPlugin(rootDir: string): Plugin {
               event_id: db.event.id,
               participant_id: p.id,
               question_set_id: chosenSet.id,
+              question_set_code: chosenSet.code,
+              question_set_name: chosenSet.name,
               attempt_number: attempts.length + 1,
               status: 'in_progress',
               current_round: 1,
@@ -868,13 +909,32 @@ export function localApiPlugin(rootDir: string): Plugin {
               rank = lb.find((row) => row.anonymous_id === p.participant_code)?.rank ?? null;
             }
 
+            const attemptSet = db.question_sets.find((s) => s.id === attempt.question_set_id);
+            const enrichedAttempt = {
+              ...attempt,
+              question_set_code: attempt.question_set_code ?? attemptSet?.code ?? null,
+              question_set_name: attempt.question_set_name ?? attemptSet?.name ?? null,
+            };
+
+            const rp3ForWord = rounds.find((r) => Number(r.round_number) === 3);
+            const ans3ForWord = rp3ForWord
+              ? db.question_answers.find((a) => a.question_id === rp3ForWord.question_id)
+              : null;
+            const treasureWord =
+              attempt.status === 'completed'
+                ? String(rp3ForWord?.submitted_answer ?? ans3ForWord?.expected_output ?? '').toUpperCase() || null
+                : null;
+
+            const safeRounds = rounds.map(({ submitted_answer: _sa, submitted_operator: _so, submitted_remainder: _sr, submitted_snapshot: _ss, ...r }) => r);
+
             return sendJson(res, 200, {
               participant: publicParticipant,
-              attempt,
-              rounds,
+              attempt: enrichedAttempt,
+              rounds: safeRounds,
               questions,
               clues,
               hints_used: hintsUsed,
+              treasure_word: treasureWord,
               remaining_seconds: remainingSeconds,
               server_now: now.toISOString(),
               competition_status: db.settings.competition_status,
@@ -898,8 +958,8 @@ export function localApiPlugin(rootDir: string): Plugin {
             if (roundNumber === 1 && !rawAnswer) {
               return sendJson(res, 400, { error: 'Please enter a numeric answer before submitting.' });
             }
-            if (roundNumber === 2 && (!rawOperator || !rawRemainder)) {
-              return sendJson(res, 400, { error: 'Please enter both the operator and the required remainder.' });
+            if (roundNumber === 2 && !rawAnswer && (!rawOperator || !rawRemainder)) {
+              return sendJson(res, 400, { error: 'Please select or enter an answer before submitting.' });
             }
             if (db.settings.competition_status !== 'live') {
               return sendJson(res, 403, { error: 'Competition is not live right now.' });
@@ -974,8 +1034,20 @@ export function localApiPlugin(rootDir: string): Plugin {
               return sendJson(res, 503, { error: 'Question config unavailable.', pending_review: true });
             }
 
+            const isDualRound2 = roundNumber === 2 && question.answer_type === 'dual';
+            if (isDualRound2 && (!rawOperator || !rawRemainder)) {
+              rp.submission_status = 'idle';
+              rp.submission_id = null;
+              return sendJson(res, 400, { error: 'Please enter both the operator and the required remainder.' });
+            }
+            if (roundNumber === 2 && !isDualRound2 && !rawAnswer) {
+              rp.submission_status = 'idle';
+              rp.submission_id = null;
+              return sendJson(res, 400, { error: 'Please select or enter an answer before submitting.' });
+            }
+
             let isCorrect = false;
-            if (roundNumber === 1) {
+            if (roundNumber === 1 || !isDualRound2) {
               const accepted = new Set([
                 normalizeAnswer(String(answerRow.correct_answer)),
                 ...((answerRow.accepted_alternatives as string[]) ?? []).map(normalizeAnswer),
@@ -1004,7 +1076,7 @@ export function localApiPlugin(rootDir: string): Plugin {
 
               rp.submission_status = 'failed';
               rp.incorrect_attempts = Number(rp.incorrect_attempts) + 1;
-              rp.submitted_answer = roundNumber === 1 ? rawAnswer : `${rawOperator} | ${rawRemainder}`;
+              rp.submitted_answer = isDualRound2 ? `${rawOperator} | ${rawRemainder}` : rawAnswer;
 
               attempt.status = 'eliminated';
               attempt.eliminated_at = serverReceivedAt.toISOString();
@@ -1024,6 +1096,7 @@ export function localApiPlugin(rootDir: string): Plugin {
                 participant_id: p.id,
                 participant_code: p.participant_code,
                 selected_language: attempt.selected_language ?? p.preferred_language ?? 'python',
+                question_set_code: attempt.question_set_code ?? null,
                 total_score: frozenScore,
                 completed_rounds: attempt.completed_rounds,
                 time_taken_seconds: elapsedSeconds,
@@ -1055,7 +1128,7 @@ export function localApiPlugin(rootDir: string): Plugin {
             );
             rp.status = 'completed';
             rp.submission_status = 'passed';
-            rp.submitted_answer = roundNumber === 1 ? rawAnswer : `${rawOperator} | ${rawRemainder}`;
+            rp.submitted_answer = isDualRound2 ? `${rawOperator} | ${rawRemainder}` : rawAnswer;
             rp.points_awarded = pts;
             rp.completed_at = serverReceivedAt.toISOString();
 
@@ -1192,9 +1265,11 @@ export function localApiPlugin(rootDir: string): Plugin {
               return sendJson(res, 403, { error: 'Time has expired.', expired: true, status: 'time_expired' });
             }
 
+            const r1Rp = db.round_progress.find((r) => r.attempt_id === attempt.id && Number(r.round_number) === 1);
+            const r2Rp = db.round_progress.find((r) => r.attempt_id === attempt.id && Number(r.round_number) === 2);
             const rp = db.round_progress.find((r) => r.attempt_id === attempt.id && Number(r.round_number) === 3);
-            if (!rp || rp.status === 'locked') {
-              return sendJson(res, 403, { error: 'Round 3 is locked. Solve Round 1 and Round 2 first.' });
+            if (!r1Rp || r1Rp.status !== 'completed' || !r2Rp || r2Rp.status !== 'completed' || !rp || rp.status === 'locked') {
+              return sendJson(res, 403, { error: 'Round 3 is locked. Complete Round 1 and Round 2 first.' });
             }
             if (rp.submission_status === 'failed') {
               return sendJson(res, 200, {
@@ -1239,6 +1314,7 @@ export function localApiPlugin(rootDir: string): Plugin {
             let stdout = '';
             let errorMsg: string | undefined;
             let reasonCode = 'WRONG_ROUND3_SUBMISSION';
+            let evaluationMode: 'sandbox' | 'guided_validation' | undefined;
             let testResults: Array<{
               caseIndex: number;
               passed: boolean;
@@ -1256,6 +1332,15 @@ export function localApiPlugin(rootDir: string): Plugin {
               testResults = pyVal.testResults;
               if (!passed) reasonCode = 'WRONG_PYTHON_SOLUTION';
             } else {
+              let guidedContext: GuidedContext | undefined;
+              if (ans.guided_spec && q.initial_code) {
+                guidedContext = {
+                  initialCode: String(q.initial_code),
+                  targetLineNumber: Number(ans.target_line_number ?? 1),
+                  guidedSpec: ans.guided_spec as GuidedValidationSpec,
+                  defaultInputs: hidden[0]?.inputs ?? undefined,
+                };
+              }
               const sandboxRes = await validateCOrJavaSubmission({
                 language: lang,
                 submittedCode: snapshotToGrade.code,
@@ -1265,7 +1350,9 @@ export function localApiPlugin(rootDir: string): Plugin {
                 pistonUrl: process.env.PISTON_URL,
                 judge0Url: process.env.JUDGE0_URL,
                 judge0ApiKey: process.env.JUDGE0_API_KEY,
+                guidedContext,
               });
+              evaluationMode = sandboxRes.mode;
               if (sandboxRes.status === 'service_unavailable') {
                 serviceUnavailable = true;
                 errorMsg = sandboxRes.error;
@@ -1354,6 +1441,7 @@ export function localApiPlugin(rootDir: string): Plugin {
                 participant_id: p.id,
                 participant_code: p.participant_code,
                 selected_language: lang,
+                question_set_code: attempt.question_set_code ?? null,
                 total_score: frozenScore,
                 completed_rounds: attempt.completed_rounds,
                 time_taken_seconds: elapsedSeconds,
@@ -1398,6 +1486,8 @@ export function localApiPlugin(rootDir: string): Plugin {
               participant_id: p.id,
               participant_code: p.participant_code,
               selected_language: lang,
+              question_set_code: attempt.question_set_code ?? null,
+              treasure_word: snapshotToGrade.treasure_word.toUpperCase(),
               total_score: attempt.total_score,
               completed_rounds: 3,
               time_taken_seconds: elapsedSeconds,
@@ -1414,6 +1504,9 @@ export function localApiPlugin(rootDir: string): Plugin {
               test_results: testResults,
               total_score: attempt.total_score,
               time_taken_seconds: elapsedSeconds,
+              treasure_word: snapshotToGrade.treasure_word.toUpperCase(),
+              question_set_code: attempt.question_set_code ?? null,
+              mode: evaluationMode,
             });
           }
 
@@ -1510,6 +1603,7 @@ export function localApiPlugin(rootDir: string): Plugin {
                 admin: { id: admin.id, email: admin.email, full_name: admin.full_name, role: admin.role },
                 event: db.event,
                 settings: db.settings,
+                question_sets: db.question_sets,
                 participants: [...db.participants].reverse(),
                 attempts: db.participant_attempts,
                 results: db.results,
@@ -1689,7 +1783,8 @@ export function localApiPlugin(rootDir: string): Plugin {
                 answer: Record<string, unknown>;
               }>;
               const r3 = rounds.find((r) => Number(r.question.round_number) === 3);
-              if (r3) {
+              const setLang = String(setPayload.programming_language ?? 'python').toLowerCase();
+              if (r3 && setLang === 'python') {
                 const expected = String(r3.answer.expected_output ?? '');
                 const corrected = String(r3.answer.corrected_code ?? '');
                 const hidden = (r3.answer.hidden_test_cases as HiddenTestCase[]) ?? [];

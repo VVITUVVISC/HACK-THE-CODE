@@ -11,6 +11,7 @@ interface RawDash {
   participants: Array<Record<string, unknown>>;
   attempts: Array<Record<string, unknown>>;
   results: Array<Record<string, unknown>>;
+  question_sets?: Array<Record<string, unknown>>;
 }
 
 interface ParticipantDetailPayload {
@@ -59,6 +60,7 @@ export function AdminParticipantsPage() {
     const participants = raw?.participants ?? [];
     const attempts = raw?.attempts ?? [];
     const results = raw?.results ?? [];
+    const setCodeMap = new Map((raw?.question_sets ?? []).map((s) => [String(s.id), String(s.code)]));
 
     const ranked = [...results]
       .filter((r) => r.completion_status !== 'disqualified' && r.completion_status !== 'eliminated')
@@ -75,26 +77,35 @@ export function AdminParticipantsPage() {
     const merged = participants.map((p) => {
       const pAttempts = attempts.filter((a) => a.participant_id === p.id);
       const latest = pAttempts[pAttempts.length - 1];
+      const resultRow = results.find((r) => r.attempt_id === latest?.id);
       const regIST = formatDateTimeIST(String(p.registered_at ?? ''));
       const startIST = formatDateTimeIST(latest?.started_at ? String(latest.started_at) : null);
+      const finishRaw = latest?.finished_at ?? resultRow?.finalized_at ?? null;
+      const finishIST = formatDateTimeIST(finishRaw ? String(finishRaw) : null);
       const compRounds = Number(latest?.completed_rounds ?? 0);
       const status = p.is_disqualified
         ? 'disqualified'
         : String(latest?.status ?? 'not_started');
       const selectedLanguage = String(latest?.selected_language ?? p.preferred_language ?? '');
+      const assignedSetCode =
+        String(latest?.question_set_code ?? resultRow?.question_set_code ?? '') ||
+        (latest?.question_set_id ? setCodeMap.get(String(latest.question_set_id)) ?? '—' : '—');
 
       return {
         id: String(p.id),
         participant_code: String(p.participant_code),
+        full_name: String(p.full_name ?? '—'),
         email: String(p.email),
         roll_number: String(p.roll_number),
         year_of_study: String(p.year_of_study),
         selected_language: selectedLanguage || 'unselected',
+        assigned_set: assignedSetCode,
         language_locked: Boolean(latest?.language_locked),
         eliminated_round: latest?.eliminated_round ? Number(latest.eliminated_round) : null,
         reg_date: regIST.date,
         reg_time: regIST.time,
         start_time: latest?.started_at ? `${startIST.date} ${startIST.time}` : '—',
+        completion_timestamp: finishRaw ? `${finishIST.date} ${finishIST.time}` : '—',
         current_round: latest ? Number(latest.current_round ?? 1) : 0,
         r1_status: compRounds >= 1 ? 'Completed' : latest ? 'In Progress' : 'Not Started',
         r2_status: compRounds >= 2 ? 'Completed' : compRounds === 1 ? 'Unlocked' : 'Locked',
@@ -112,7 +123,12 @@ export function AdminParticipantsPage() {
 
     const filtered = merged.filter((row) => {
       const q = search.trim().toLowerCase();
-      if (q && !row.email.toLowerCase().includes(q) && !row.roll_number.toLowerCase().includes(q)) {
+      if (
+        q &&
+        !row.full_name.toLowerCase().includes(q) &&
+        !row.email.toLowerCase().includes(q) &&
+        !row.roll_number.toLowerCase().includes(q)
+      ) {
         return false;
       }
       if (yearFilter !== 'all' && row.year_of_study !== yearFilter) return false;
@@ -166,45 +182,43 @@ export function AdminParticipantsPage() {
     const headers = [
       'S.No',
       'Participant ID',
+      'Full Name',
       'Email Address',
       'Roll Number',
       'Year of Study',
-      'Language',
-      'Registration Date',
-      'Registration Time',
-      'Competition Start Time',
+      'Programming Language',
+      'Assigned Question Set',
       'Current Round',
       'Round 1 Status',
       'Round 2 Status',
       'Round 3 Status',
       'Hints Used',
-      'Incorrect Attempts',
-      'Total Score',
+      'Final Score',
       'Time Taken',
-      'Competition Status',
-      'Eliminated Round',
+      'Completion Status',
+      'Elimination Round',
+      'Completion Timestamp',
       'Rank',
     ];
     const exportRows = rows.map((r, idx) => [
       idx + 1,
       r.participant_code,
+      r.full_name,
       r.email,
       r.roll_number,
       r.year_of_study,
       r.selected_language === 'unselected' ? '—' : r.selected_language.toUpperCase(),
-      r.reg_date,
-      r.reg_time,
-      r.start_time,
+      r.assigned_set,
       r.current_round || '-',
       r.r1_status,
       r.r2_status,
       r.r3_status,
       r.hints_used,
-      r.incorrect_attempts,
       r.total_score,
       r.time_taken_seconds !== null ? formatDurationSeconds(r.time_taken_seconds) : '—',
       r.status,
-      r.eliminated_round ?? '—',
+      r.eliminated_round ? `Round ${r.eliminated_round}` : '—',
+      r.completion_timestamp,
       r.rank ?? '—',
     ]);
     return { headers, exportRows };
@@ -258,7 +272,7 @@ export function AdminParticipantsPage() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search email or roll..."
+            placeholder="Search name, email, or roll..."
             className="cyber-input w-full rounded-xl py-2 pl-9 pr-3 text-xs"
           />
         </div>
@@ -326,22 +340,18 @@ export function AdminParticipantsPage() {
               <tr>
                 <th className="px-3 py-3">#</th>
                 <th className="px-3 py-3">Participant ID</th>
-                <th className="px-3 py-3">Email</th>
-                <th className="px-3 py-3">Roll No</th>
+                <th className="px-3 py-3">Full Name</th>
+                <th className="px-3 py-3">Email Address</th>
+                <th className="px-3 py-3">Roll Number</th>
                 <th className="px-3 py-3">Year</th>
-                <th className="px-3 py-3">Lang</th>
-                <th className="px-3 py-3">Reg Date</th>
-                <th className="px-3 py-3">Reg Time</th>
-                <th className="px-3 py-3">Start Time</th>
-                <th className="px-3 py-3">Round</th>
-                <th className="px-3 py-3">R1</th>
-                <th className="px-3 py-3">R2</th>
-                <th className="px-3 py-3">R3</th>
-                <th className="px-3 py-3">Hints</th>
-                <th className="px-3 py-3">Wrong</th>
-                <th className="px-3 py-3">Score</th>
-                <th className="px-3 py-3">Time</th>
-                <th className="px-3 py-3">Status</th>
+                <th className="px-3 py-3">Language</th>
+                <th className="px-3 py-3">Question Set</th>
+                <th className="px-3 py-3">Current Round</th>
+                <th className="px-3 py-3">Final Score</th>
+                <th className="px-3 py-3">Time Taken</th>
+                <th className="px-3 py-3">Completion Status</th>
+                <th className="px-3 py-3">Elim. Round</th>
+                <th className="px-3 py-3">Completion Timestamp</th>
                 <th className="px-3 py-3">Rank</th>
                 <th className="px-3 py-3">Actions</th>
               </tr>
@@ -349,7 +359,7 @@ export function AdminParticipantsPage() {
             <tbody className="divide-y divide-[rgba(255,130,57,0.12)]">
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={20} className="px-4 py-10 text-center text-[#C8BDB5]">
+                  <td colSpan={16} className="px-4 py-10 text-center text-[#C8BDB5]">
                     No participants match the current filters.
                   </td>
                 </tr>
@@ -358,21 +368,15 @@ export function AdminParticipantsPage() {
                   <tr key={r.id} className="hover:bg-[#241C17]/60">
                     <td className="px-3 py-2.5 text-[#C8BDB5]">{idx + 1}</td>
                     <td className="px-3 py-2.5 font-bold text-[#FF8239]">{r.participant_code}</td>
+                    <td className="px-3 py-2.5 font-semibold text-[#FFF4EA]">{r.full_name}</td>
                     <td className="px-3 py-2.5 text-[#FFF4EA]">{r.email}</td>
                     <td className="px-3 py-2.5 text-[#FFF4EA]">{r.roll_number}</td>
                     <td className="px-3 py-2.5 text-[#C8BDB5]">{r.year_of_study}</td>
                     <td className="px-3 py-2.5 font-bold uppercase text-[#FFAB69]">
                       {r.selected_language === 'unselected' ? '—' : r.selected_language}
                     </td>
-                    <td className="px-3 py-2.5 text-[#C8BDB5]">{r.reg_date}</td>
-                    <td className="px-3 py-2.5 text-[#C8BDB5]">{r.reg_time}</td>
-                    <td className="px-3 py-2.5 text-[#C8BDB5]">{r.start_time}</td>
+                    <td className="px-3 py-2.5 text-[#C8BDB5]">{r.assigned_set}</td>
                     <td className="px-3 py-2.5 text-[#FFF4EA]">{r.current_round || '—'}</td>
-                    <td className="px-3 py-2.5 text-[#C8BDB5]">{r.r1_status}</td>
-                    <td className="px-3 py-2.5 text-[#C8BDB5]">{r.r2_status}</td>
-                    <td className="px-3 py-2.5 text-[#C8BDB5]">{r.r3_status}</td>
-                    <td className="px-3 py-2.5 text-amber-300">{r.hints_used}</td>
-                    <td className="px-3 py-2.5 text-[#FF5757]">{r.incorrect_attempts}</td>
                     <td className="px-3 py-2.5 font-bold text-[#FFAB69]">{r.total_score}</td>
                     <td className="px-3 py-2.5 text-[#C8BDB5]">
                       {r.time_taken_seconds !== null ? formatDurationSeconds(r.time_taken_seconds) : '—'}
@@ -387,9 +391,13 @@ export function AdminParticipantsPage() {
                               : 'border-[#FF8239]/50 text-[#FFAB69]'
                         }`}
                       >
-                        {r.status === 'eliminated' && r.eliminated_round ? `eliminated (R${r.eliminated_round})` : r.status}
+                        {r.status}
                       </span>
                     </td>
+                    <td className="px-3 py-2.5 text-[#FF5757]">
+                      {r.eliminated_round ? `Round ${r.eliminated_round}` : '—'}
+                    </td>
+                    <td className="px-3 py-2.5 text-[#C8BDB5]">{r.completion_timestamp}</td>
                     <td className="px-3 py-2.5 text-[#FFF4EA]">{r.rank ? `#${r.rank}` : '—'}</td>
                     <td className="px-3 py-2.5">
                       <div className="flex items-center gap-2">

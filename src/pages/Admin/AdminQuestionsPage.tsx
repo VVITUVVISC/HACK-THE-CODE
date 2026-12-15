@@ -140,8 +140,12 @@ export function AdminQuestionsPage() {
     const a2 = answers.find((a) => a.question_id === q2?.id);
     const a3 = answers.find((a) => a.question_id === q3?.id);
 
+    const setLang = qs.programming_language?.toLowerCase();
+    const initialTab: 'python' | 'c' | 'java' =
+      setLang === 'c' ? 'c' : setLang === 'java' ? 'java' : 'python';
+
     setFeedback(null);
-    setEditorLangTab('python');
+    setEditorLangTab(initialTab);
     setEditor({
       code: qs.code,
       name: qs.name,
@@ -164,12 +168,14 @@ export function AdminQuestionsPage() {
       r2Points: q2?.points_override !== null && q2?.points_override !== undefined ? String(q2.points_override) : '',
       r3Title: q3?.title ?? '',
       r3Desc: q3?.description ?? '',
-      r3InitialPython: q3?.language_variants?.python?.initial_code ?? q3?.initial_code ?? '',
-      r3CorrectedPython: a3?.language_answers?.python?.corrected_code ?? a3?.corrected_code ?? '',
-      r3InitialC: q3?.language_variants?.c?.initial_code ?? '',
-      r3CorrectedC: a3?.language_answers?.c?.corrected_code ?? '',
-      r3InitialJava: q3?.language_variants?.java?.initial_code ?? '',
-      r3CorrectedJava: a3?.language_answers?.java?.corrected_code ?? '',
+      r3InitialPython:
+        q3?.language_variants?.python?.initial_code ?? (initialTab === 'python' ? q3?.initial_code ?? '' : ''),
+      r3CorrectedPython:
+        a3?.language_answers?.python?.corrected_code ?? (initialTab === 'python' ? a3?.corrected_code ?? '' : ''),
+      r3InitialC: q3?.language_variants?.c?.initial_code ?? (initialTab === 'c' ? q3?.initial_code ?? '' : ''),
+      r3CorrectedC: a3?.language_answers?.c?.corrected_code ?? (initialTab === 'c' ? a3?.corrected_code ?? '' : ''),
+      r3InitialJava: q3?.language_variants?.java?.initial_code ?? (initialTab === 'java' ? q3?.initial_code ?? '' : ''),
+      r3CorrectedJava: a3?.language_answers?.java?.corrected_code ?? (initialTab === 'java' ? a3?.corrected_code ?? '' : ''),
       r3ExpectedOutput: a3?.expected_output ?? '',
       r3TargetLine: String(a3?.target_line_number ?? 1),
       r3Hint: q3?.hint_text ?? '',
@@ -443,7 +449,12 @@ export function AdminQuestionsPage() {
             <PixelCard key={qs.id} className="flex flex-col justify-between gap-4 p-5">
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-display text-xs font-bold text-[#FF8239]">{qs.code}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-display text-xs font-bold text-[#FF8239]">{qs.code}</span>
+                    <span className="rounded-md border border-[#FF8239]/40 bg-[#FF8239]/10 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-[#FFAB69]">
+                      {qs.programming_language}
+                    </span>
+                  </div>
                   <div className="flex items-center gap-2">
                     <span className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase ${diffColor}`}>
                       {qs.difficulty}

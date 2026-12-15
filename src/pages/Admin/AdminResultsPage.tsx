@@ -54,7 +54,9 @@ export function AdminResultsPage() {
       return {
         rank: idx + 1,
         participant_code: String(r.participant_code),
+        full_name: String(p?.full_name ?? '—'),
         selected_language: String(r.selected_language ?? p?.preferred_language ?? 'python').toUpperCase(),
+        question_set_code: String(r.question_set_code ?? '—'),
         roll_number: String(p?.roll_number ?? '—'),
         email: String(p?.email ?? '—'),
         year_of_study: String(p?.year_of_study ?? '—'),
@@ -133,9 +135,9 @@ export function AdminResultsPage() {
             variant="outline-green"
             size="sm"
             onClick={() => {
-              const headers = ['Rank', 'Participant ID', 'Language', 'Roll Number', 'Email', 'Year', 'Score', 'Rounds', 'Time', 'Wrong', 'Hints', 'Status'];
+              const headers = ['Rank', 'Participant ID', 'Full Name', 'Language', 'Question Set', 'Roll Number', 'Email', 'Year', 'Score', 'Rounds', 'Time', 'Wrong', 'Hints', 'Status'];
               const rows = ranked.map((r) => [
-                r.rank, r.participant_code, r.selected_language, r.roll_number, r.email, r.year_of_study,
+                r.rank, r.participant_code, r.full_name, r.selected_language, r.question_set_code, r.roll_number, r.email, r.year_of_study,
                 r.total_score, r.completed_rounds, formatDurationSeconds(r.time_taken_seconds),
                 r.incorrect_attempts, r.hints_used, r.status,
               ]);
@@ -149,9 +151,9 @@ export function AdminResultsPage() {
             variant="primary"
             size="sm"
             onClick={() => {
-              const headers = ['Rank', 'Participant ID', 'Language', 'Roll Number', 'Email', 'Year', 'Score', 'Rounds', 'Time', 'Wrong', 'Hints', 'Status'];
+              const headers = ['Rank', 'Participant ID', 'Full Name', 'Language', 'Question Set', 'Roll Number', 'Email', 'Year', 'Score', 'Rounds', 'Time', 'Wrong', 'Hints', 'Status'];
               const rows = ranked.map((r) => [
-                r.rank, r.participant_code, r.selected_language, r.roll_number, r.email, r.year_of_study,
+                r.rank, r.participant_code, r.full_name, r.selected_language, r.question_set_code, r.roll_number, r.email, r.year_of_study,
                 r.total_score, r.completed_rounds, formatDurationSeconds(r.time_taken_seconds),
                 r.incorrect_attempts, r.hints_used, r.status,
               ]);
@@ -171,7 +173,9 @@ export function AdminResultsPage() {
               <tr>
                 <th className="px-4 py-3">Rank</th>
                 <th className="px-4 py-3">Participant ID</th>
+                <th className="px-4 py-3">Full Name</th>
                 <th className="px-4 py-3">Lang</th>
+                <th className="px-4 py-3">Set</th>
                 <th className="px-4 py-3">Roll Number</th>
                 <th className="px-4 py-3">Email</th>
                 <th className="px-4 py-3">Year</th>
@@ -186,7 +190,7 @@ export function AdminResultsPage() {
             <tbody className="divide-y divide-[rgba(255,130,57,0.12)]">
               {ranked.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="px-4 py-10 text-center text-[#C8BDB5]">
+                  <td colSpan={14} className="px-4 py-10 text-center text-[#C8BDB5]">
                     No finalized results yet.
                   </td>
                 </tr>
@@ -195,7 +199,9 @@ export function AdminResultsPage() {
                   <tr key={r.participant_code} className="hover:bg-[#241C17]/60">
                     <td className="px-4 py-3 font-bold text-[#FF8239]">#{r.rank}</td>
                     <td className="px-4 py-3 text-[#FFF4EA]">{r.participant_code}</td>
+                    <td className="px-4 py-3 font-semibold text-[#FFF4EA]">{r.full_name}</td>
                     <td className="px-4 py-3 text-[#FFAB69]">{r.selected_language}</td>
+                    <td className="px-4 py-3 text-[#C8BDB5]">{r.question_set_code}</td>
                     <td className="px-4 py-3 text-[#FFF4EA]">{r.roll_number}</td>
                     <td className="px-4 py-3 text-[#C8BDB5]">{r.email}</td>
                     <td className="px-4 py-3 text-[#C8BDB5]">{r.year_of_study}</td>

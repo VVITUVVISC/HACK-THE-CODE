@@ -32,9 +32,6 @@ Deno.serve(async (req) => {
     if (roundNumber === 1 && !rawAnswer) {
       return errorResponse('Please enter a numeric answer before submitting.', 400);
     }
-    if (roundNumber === 2 && (!rawOperator || !rawRemainder)) {
-      return errorResponse('Please enter both the operator and the required remainder.', 400);
-    }
 
     const { data: settings } = await supabase
       .from('event_settings')
@@ -61,17 +58,16 @@ Deno.serve(async (req) => {
         eliminated: true,
         eliminated_round: attempt.eliminated_round ?? roundNumber,
         attempt_status: 'eliminated',
-        message: `Hunt over — you were eliminated in Round ${attempt.eliminated_round ?? roundNumber}.`,
+        message: `Your answer in Round ${attempt.eliminated_round ?? roundNumber} was incorrect. Your hunt has ended.`,
       });
     }
     if (attempt.status === 'time_expired') {
-      return errorResponse('Time has expired.', 403, { expired: true });
+      return errorResponse('Time has expired.', 403, { expired: true, status: 'time_expired' });
     }
     if (attempt.status !== 'in_progress') {
       return errorResponse('No active competition attempt.', 400);
     }
 
-    // Check deadline BEFORE grading (late submissions receive TIME_EXPIRED, not ELIMINATED)
     if (attempt.deadline_at && serverReceivedAt.getTime() >= new Date(attempt.deadline_at).getTime()) {
       const timeTaken = Math.max(
         0,
@@ -120,9 +116,32 @@ Deno.serve(async (req) => {
       return errorResponse('A submission for this round is already in progress.', 409);
     }
 
-    // Atomic reservation to block parallel submissions across tabs/devices
-    const snapshot =
-      roundNumber === 1 ? { answer: rawAnswer } : { operator: rawOperator, remainder: rawRemainder };
+    const { data: question } = await supabase.from('questions').select('*').eq('id', rp.question_id).single();
+    const { data: answerRow } = await supabase
+      .from('question_answers')
+      .select('*')
+      .eq('question_id', rp.question_id)
+      .single();
+
+    if (!question || !answerRow) {
+      return errorResponse('Question configuration temporarily unavailable. Please retry.', 503, {
+        pending_review: true,
+      });
+    }
+
+    const isDualRound2 = roundNumber === 2 && question.answer_type === 'dual';
+    if (roundNumber === 2 && isDualRound2 && (!rawOperator || !rawRemainder)) {
+      return errorResponse('Please enter both the operator and the required remainder.', 400);
+    }
+    if (roundNumber === 2 && !isDualRound2 && !rawAnswer) {
+      return errorResponse('Please select or enter an answer before submitting.', 400);
+    }
+
+    const submittedValue = isDualRound2 ? `${rawOperator} | ${rawRemainder}` : rawAnswer;
+    const snapshot = isDualRound2
+      ? { operator: rawOperator, remainder: rawRemainder }
+      : { answer: rawAnswer };
+
     const { data: reservedRows, error: resErr } = await supabase
       .from('round_progress')
       .update({
@@ -130,8 +149,8 @@ Deno.serve(async (req) => {
         submission_status: 'reserved',
         server_received_at: serverReceivedAt.toISOString(),
         submitted_snapshot: snapshot,
-        submitted_operator: roundNumber === 2 ? rawOperator : null,
-        submitted_remainder: roundNumber === 2 ? rawRemainder : null,
+        submitted_operator: isDualRound2 ? rawOperator : null,
+        submitted_remainder: isDualRound2 ? rawRemainder : null,
       })
       .eq('id', rp.id)
       .in('submission_status', ['idle', 'pending_review', 'reserved'])
@@ -141,35 +160,8 @@ Deno.serve(async (req) => {
       return errorResponse('Unable to reserve round submission atomically.', 409);
     }
 
-    const { data: question } = await supabase
-      .from('questions')
-      .select('*')
-      .eq('id', rp.question_id)
-      .single();
-    const { data: answerRow } = await supabase
-      .from('question_answers')
-      .select('*')
-      .eq('question_id', rp.question_id)
-      .single();
-
-    if (!question || !answerRow) {
-      await supabase
-        .from('round_progress')
-        .update({ submission_status: 'pending_review' })
-        .eq('id', rp.id);
-      return errorResponse('Question configuration temporarily unavailable. Marked for organizer review.', 503, {
-        pending_review: true,
-      });
-    }
-
     let isCorrect = false;
-    if (roundNumber === 1) {
-      const accepted = new Set<string>([
-        normalizeAnswer(answerRow.correct_answer),
-        ...((answerRow.accepted_alternatives as string[]) ?? []).map(normalizeAnswer),
-      ]);
-      isCorrect = accepted.has(normalizeAnswer(rawAnswer));
-    } else {
+    if (isDualRound2) {
       const opList = (answerRow.operator_answers as string[] | undefined)?.length
         ? (answerRow.operator_answers as string[])
         : [answerRow.correct_answer, ...((answerRow.accepted_alternatives as string[]) ?? [])];
@@ -180,6 +172,12 @@ Deno.serve(async (req) => {
         expectedOperators: opList,
         expectedRemainders: remList,
       }).valid;
+    } else {
+      const accepted = new Set<string>([
+        normalizeAnswer(answerRow.correct_answer),
+        ...((answerRow.accepted_alternatives as string[]) ?? []).map(normalizeAnswer),
+      ]);
+      isCorrect = accepted.has(normalizeAnswer(rawAnswer));
     }
 
     const elapsedSeconds = attempt.started_at
@@ -187,7 +185,6 @@ Deno.serve(async (req) => {
       : 0;
 
     if (!isCorrect) {
-      // Section 10A: Immediate Elimination on first confirmed wrong answer; freeze earned score!
       const reasonCode = roundNumber === 1 ? 'WRONG_ROUND1_ANSWER' : 'WRONG_ROUND2_ANSWER';
       const frozenScore = attempt.total_score;
 
@@ -196,7 +193,7 @@ Deno.serve(async (req) => {
         .update({
           submission_status: 'failed',
           incorrect_attempts: rp.incorrect_attempts + 1,
-          submitted_answer: roundNumber === 1 ? rawAnswer : `${rawOperator} | ${rawRemainder}`,
+          submitted_answer: submittedValue,
         })
         .eq('id', rp.id);
 
@@ -222,6 +219,7 @@ Deno.serve(async (req) => {
           participant_id: participant.id,
           participant_code: participant.participant_code,
           selected_language: attempt.selected_language ?? participant.preferred_language ?? 'python',
+          question_set_code: attempt.question_set_code ?? null,
           total_score: frozenScore,
           completed_rounds: attempt.completed_rounds,
           time_taken_seconds: elapsedSeconds,
@@ -247,7 +245,6 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Correct answer! Honor pass even if clock ticked past deadline during validation
     const basePoints =
       question.points_override ?? (roundNumber === 1 ? settings.round1_points : settings.round2_points);
 
@@ -256,7 +253,7 @@ Deno.serve(async (req) => {
       .update({
         status: 'completed',
         submission_status: 'passed',
-        submitted_answer: roundNumber === 1 ? rawAnswer : `${rawOperator} | ${rawRemainder}`,
+        submitted_answer: submittedValue,
         points_awarded: basePoints,
         completed_at: serverReceivedAt.toISOString(),
       })

@@ -53,35 +53,39 @@ Deno.serve(async (req) => {
       if (latest.status === 'in_progress') {
         return jsonResponse({ attempt_id: latest.id, already_started: true });
       }
-      if (latest.status === 'eliminated' || latest.status === 'completed' || latest.status === 'time_expired') {
-        if ((attempts?.length ?? 0) >= settings.max_attempts) {
-          return errorResponse('Your attempt has already ended. Ask an organizer to authorize a reset.', 403);
-        }
+      if (
+        (latest.status === 'eliminated' || latest.status === 'completed' || latest.status === 'time_expired') &&
+        (attempts?.length ?? 0) >= settings.max_attempts
+      ) {
+        return errorResponse('Your attempt has already ended. Ask an organizer to authorize a reset.', 403);
       }
       if ((attempts?.length ?? 0) >= settings.max_attempts) {
         return errorResponse('Maximum attempts reached. Ask an organizer to authorize a reset.', 403);
       }
     }
 
-    let qSetQuery = supabase.from('question_sets').select('*').eq('is_active', true);
+    // Only assign active EASY language-matched question sets (no medium or hard sets in active rotation)
+    const { data: allActiveEasySets, error: qsErr } = await supabase
+      .from('question_sets')
+      .select('*')
+      .eq('is_active', true)
+      .eq('difficulty', 'easy');
+
+    if (qsErr || !allActiveEasySets?.length) {
+      return errorResponse('No active easy question sets available.', 500);
+    }
+
+    const langPool = allActiveEasySets.filter((s) => {
+      const langs = String(s.programming_language ?? '').toLowerCase().split(',');
+      return langs.includes(requestedLang);
+    });
+    const eligiblePool = langPool.length ? langPool : allActiveEasySets;
+
+    let chosenSet = eligiblePool[Math.floor(Math.random() * eligiblePool.length)];
     if (settings.question_assignment_mode === 'same' && settings.selected_question_set_id) {
-      qSetQuery = qSetQuery.eq('id', settings.selected_question_set_id);
-    } else if (
-      settings.question_assignment_mode === 'random_by_difficulty' &&
-      settings.selected_difficulty
-    ) {
-      qSetQuery = qSetQuery.eq('difficulty', settings.selected_difficulty);
+      const matched = eligiblePool.find((s) => s.id === settings.selected_question_set_id);
+      if (matched) chosenSet = matched;
     }
-
-    const { data: availableSets, error: qsErr } = await qSetQuery;
-    if (qsErr || !availableSets?.length) {
-      return errorResponse('No active question sets available.', 500);
-    }
-
-    const chosenSet =
-      settings.question_assignment_mode === 'same'
-        ? availableSets[0]
-        : availableSets[Math.floor(Math.random() * availableSets.length)];
 
     const { data: questions, error: qErr } = await supabase
       .from('questions')
@@ -108,6 +112,8 @@ Deno.serve(async (req) => {
         event_id: participant.event_id,
         participant_id: participant.id,
         question_set_id: chosenSet.id,
+        question_set_code: chosenSet.code,
+        question_set_name: chosenSet.name,
         attempt_number: attemptNumber,
         status: 'in_progress',
         current_round: 1,
@@ -140,6 +146,7 @@ Deno.serve(async (req) => {
     return jsonResponse(
       {
         attempt_id: newAttempt.id,
+        question_set_code: chosenSet.code,
         selected_language: requestedLang,
         language_locked: true,
         started_at: newAttempt.started_at,

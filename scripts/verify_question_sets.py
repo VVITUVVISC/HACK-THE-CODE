@@ -36,66 +36,46 @@ def run_python(code: str, overrides: dict | None = None) -> str:
 def main() -> int:
     data = json.loads(SEED_PATH.read_text(encoding="utf-8"))
     sets = data["question_sets"]
-    assert len(sets) == 10, f"Expected 10 sets, got {len(sets)}"
+    assert len(sets) == 30, f"Expected 30 sets, got {len(sets)}"
 
-    counts = {"easy": 0, "medium": 0, "hard": 0}
+    counts = {"c": 0, "java": 0, "python": 0}
     for qs in sets:
-        counts[qs["difficulty"]] += 1
+        assert qs["difficulty"] == "easy", f"{qs['code']} must be easy"
+        lang = qs["programming_language"]
+        counts[lang] += 1
         r3 = qs["round3"]
         target_line = r3["target_line_number"]
         assert str(target_line) == str(qs["round1"]["correct_answer"]).strip(), (
             f"{qs['code']}: Round 1 answer {qs['round1']['correct_answer']} != target_line {target_line}"
         )
-        assert qs["round2"]["operator_answers"] and qs["round2"]["remainder_answers"], (
-            f"{qs['code']}: Missing Round 2 dual operator/remainder answers"
+
+        initial_lines = r3["initial_code"].splitlines()
+        corrected_lines = r3["corrected_code"].splitlines()
+        assert 5 <= len(initial_lines) <= 12, f"{qs['code']} line count {len(initial_lines)} outside 5-12"
+        assert len(initial_lines) == len(corrected_lines), f"{qs['code']} line mismatch"
+        diffs = [i + 1 for i, (a, b) in enumerate(zip(initial_lines, corrected_lines)) if a != b]
+        assert diffs == [target_line], f"{qs['code']} diffs {diffs} != [{target_line}]"
+        assert r3["expected_output"] not in r3["initial_code"], (
+            f"{qs['code']} starter code exposes expected output {r3['expected_output']!r}"
         )
 
-        variants = r3["variants"]
-        for lang in ("c", "java", "python"):
-            assert lang in variants, f"{qs['code']} missing variant {lang}"
-            initial_lines = variants[lang]["initial_code"].splitlines()
-            corrected_lines = variants[lang]["corrected_code"].splitlines()
-            assert initial_lines[0].strip() != "", f"{qs['code']} ({lang}) has leading blank line"
-            assert len(initial_lines) == len(corrected_lines), (
-                f"{qs['code']} ({lang}) line count mismatch: {len(initial_lines)} vs {len(corrected_lines)}"
-            )
-            diffs = [
-                idx + 1
-                for idx, (a, b) in enumerate(zip(initial_lines, corrected_lines))
-                if a != b
-            ]
-            assert diffs == [target_line], (
-                f"{qs['code']} ({lang}) diff lines {diffs} != [{target_line}]"
-            )
-            if lang == "c":
-                assert re.search(r"int\s+main\s*\(", variants[lang]["initial_code"])
-            if lang == "java":
-                assert "public class Main" in variants[lang]["initial_code"]
+        if lang == "c":
+            assert re.search(r"int\s+main\s*\(", r3["initial_code"])
+        elif lang == "java":
+            assert "public class Main" in r3["initial_code"]
+        else:
+            buggy_out = run_python(r3["initial_code"])
+            assert buggy_out != r3["expected_output"], f"{qs['code']} buggy output matched fixed"
+            fixed_out = run_python(r3["corrected_code"])
+            assert fixed_out == r3["expected_output"], f"{qs['code']} fixed={fixed_out!r} != {r3['expected_output']!r}"
+            for idx, tc in enumerate(r3["hidden_test_cases"]):
+                tc_out = run_python(r3["corrected_code"], tc["inputs"])
+                assert tc_out == tc["expected_output"], (
+                    f"{qs['code']} hidden #{idx + 1}: {tc_out!r} != {tc['expected_output']!r}"
+                )
 
-        py = variants["python"]
-        buggy_out = run_python(py["initial_code"])
-        assert buggy_out != r3["expected_output"], (
-            f"{qs['code']} buggy Python code unexpectedly matched {buggy_out!r}"
-        )
-
-        fixed_out = run_python(py["corrected_code"])
-        assert fixed_out == r3["expected_output"], (
-            f"{qs['code']} corrected Python output {fixed_out!r} != {r3['expected_output']!r}"
-        )
-
-        for idx, tc in enumerate(r3["hidden_test_cases"]):
-            tc_out = run_python(py["corrected_code"], tc["inputs"])
-            assert tc_out == tc["expected_output"], (
-                f"{qs['code']} hidden test #{idx+1} failed: got {tc_out!r}, expected {tc['expected_output']!r}"
-            )
-
-        print(
-            f"[OK] {qs['code']} ({qs['difficulty'].upper()}): line {target_line} across C/Java/Python -> "
-            f"buggy={buggy_out!r}, fixed={fixed_out!r}, hidden_tests={len(r3['hidden_test_cases'])}"
-        )
-
-    assert counts == {"easy": 3, "medium": 4, "hard": 3}, f"Unexpected difficulty counts: {counts}"
-    print(f"\nAll 10 multi-language question sets verified successfully! Distribution: {counts}")
+    assert counts == {"c": 10, "java": 10, "python": 10}, f"Unexpected language counts: {counts}"
+    print(f"All 30 easy multi-language question sets (90 questions) verified! Distribution: {counts}")
     return 0
 
 

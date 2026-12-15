@@ -55,6 +55,7 @@ Deno.serve(async (req) => {
             participant_id: participant.id,
             participant_code: participant.participant_code,
             selected_language: attempt.selected_language ?? participant.preferred_language ?? 'python',
+            question_set_code: attempt.question_set_code ?? null,
             total_score: attempt.total_score,
             completed_rounds: attempt.completed_rounds,
             time_taken_seconds: attempt.time_taken_seconds ?? timeTaken,
@@ -90,7 +91,7 @@ Deno.serve(async (req) => {
     const { data: roundProgress } = await supabase
       .from('round_progress')
       .select(
-        'round_number, status, incorrect_attempts, points_awarded, penalty_deducted, unlocked_at, completed_at, question_id, submission_id, submission_status',
+        'round_number, status, incorrect_attempts, points_awarded, penalty_deducted, unlocked_at, completed_at, question_id, submission_id, submission_status, submitted_answer',
       )
       .eq('attempt_id', attempt.id)
       .order('round_number', { ascending: true });
@@ -159,7 +160,6 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Only expose public rank to non-eliminated eligible attempts
     let rank: number | null = null;
     if (settings?.results_published && (attempt.status === 'completed' || attempt.status === 'time_expired')) {
       const { data: lbRow } = await supabase
@@ -170,6 +170,16 @@ Deno.serve(async (req) => {
       rank = lbRow?.rank ?? null;
     }
 
+    // Only expose treasure_word once the attempt is legitimately completed on the server
+    let treasureWord: string | null = null;
+    if (attempt.status === 'completed') {
+      const r3Row = (roundProgress ?? []).find((r) => r.round_number === 3);
+      treasureWord = r3Row?.submitted_answer ? String(r3Row.submitted_answer) : null;
+    }
+
+    // Sanitize submitted_answer before sending roundProgress down
+    const safeRounds = (roundProgress ?? []).map(({ submitted_answer: _sa, ...rpRest }) => rpRest);
+
     const remainingSeconds =
       attempt.deadline_at && attempt.status === 'in_progress'
         ? Math.max(0, Math.floor((new Date(attempt.deadline_at).getTime() - now.getTime()) / 1000))
@@ -178,10 +188,11 @@ Deno.serve(async (req) => {
     return jsonResponse({
       participant: publicParticipant,
       attempt,
-      rounds: roundProgress ?? [],
+      rounds: safeRounds,
       questions,
       clues: clues ?? [],
       hints_used: hintsWithText,
+      treasure_word: treasureWord,
       remaining_seconds: remainingSeconds,
       server_now: now.toISOString(),
       competition_status: settings?.competition_status ?? 'waiting',

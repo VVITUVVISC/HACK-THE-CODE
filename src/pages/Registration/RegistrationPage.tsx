@@ -31,10 +31,11 @@ export function RegistrationPage() {
   useEffect(() => {
     if (state?.participant && state.attempt?.status === 'in_progress') {
       navigate(`/hunt/round-${state.attempt.current_round}`, { replace: true });
+    } else if (state?.participant && state.attempt?.status === 'completed') {
+      navigate('/hunt/congratulations', { replace: true });
     } else if (
       state?.participant &&
-      (state.attempt?.status === 'completed' ||
-        state.attempt?.status === 'time_expired' ||
+      (state.attempt?.status === 'time_expired' ||
         state.attempt?.status === 'eliminated' ||
         state.attempt?.status === 'disqualified')
     ) {
@@ -46,19 +47,20 @@ export function RegistrationPage() {
     e.preventDefault();
     setError(null);
 
+    const cleanName = fullName.trim();
     const cleanEmail = email.trim().toLowerCase();
     const cleanRoll = rollNumber.trim().toUpperCase();
 
+    if (cleanName.length < 2) {
+      setError('Please enter your full name.');
+      return;
+    }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       setError('Please enter a valid email address.');
       return;
     }
     if (cleanRoll.length < 3) {
       setError('Please enter a valid college roll number.');
-      return;
-    }
-    if (settings?.require_name && !fullName.trim()) {
-      setError('Participant name is required by organizers.');
       return;
     }
     if (settings?.require_department && !department.trim()) {
@@ -76,7 +78,7 @@ export function RegistrationPage() {
         email: cleanEmail,
         roll_number: cleanRoll,
         year_of_study: yearOfStudy,
-        full_name: fullName.trim() || undefined,
+        full_name: cleanName,
         department: department.trim() || undefined,
         college_name: collegeName.trim() || undefined,
       });
@@ -161,7 +163,7 @@ export function RegistrationPage() {
                 <p className="font-mono text-sm text-[#C8BDB5]">
                   Participant ID: <span className="font-bold text-[#FFF4EA]">{successInfo.code}</span>
                 </p>
-                <p className="text-xs text-[#C8BDB5]">Opening mission briefing...</p>
+                <p className="text-xs text-[#C8BDB5]">Opening programming language selection...</p>
               </motion.div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4">
@@ -169,14 +171,14 @@ export function RegistrationPage() {
                 <div className="group">
                   <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#C8BDB5] transition-colors group-focus-within:text-[#FFAB69]">
                     <User className="h-3.5 w-3.5 text-[#FF8239]" />
-                    <span>Participant Name {settings?.require_name ? '*' : '(Optional)'}</span>
+                    <span>Participant Name *</span>
                   </label>
                   <input
                     type="text"
-                    required={Boolean(settings?.require_name)}
+                    required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Full Name"
+                    placeholder="Enter your full name"
                     autoComplete="name"
                     className="cyber-input w-full rounded-xl px-4 py-3 text-sm"
                   />

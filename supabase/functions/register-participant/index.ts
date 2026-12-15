@@ -81,9 +81,13 @@ Deno.serve(async (req) => {
         }
         const sessionToken = generateSessionToken();
         const tokenHash = await hashToken(sessionToken);
+        const resolvedName = existingByRoll.full_name || fullName;
         await supabase
           .from('participants')
-          .update({ session_token_hash: tokenHash })
+          .update({
+            session_token_hash: tokenHash,
+            ...(fullName && !existingByRoll.full_name ? { full_name: fullName } : {}),
+          })
           .eq('id', existingByRoll.id);
 
         return jsonResponse({
@@ -95,7 +99,8 @@ Deno.serve(async (req) => {
             email: existingByRoll.email,
             roll_number: existingByRoll.roll_number,
             year_of_study: existingByRoll.year_of_study,
-            full_name: existingByRoll.full_name,
+            full_name: resolvedName,
+            preferred_language: existingByRoll.preferred_language ?? null,
             registered_at: existingByRoll.registered_at,
           },
         });
@@ -126,7 +131,9 @@ Deno.serve(async (req) => {
       }
     }
 
-    if (settings?.require_name && !fullName) return errorResponse('Participant name is required.', 400);
+    if (!fullName || fullName.length < 2) {
+      return errorResponse('Please enter your full name.', 400);
+    }
     if (settings?.require_department && !department) return errorResponse('Department is required.', 400);
     if (settings?.require_college && !collegeName) return errorResponse('College name is required.', 400);
 
