@@ -64,27 +64,34 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Only assign active EASY language-matched question sets (no medium or hard sets in active rotation)
-    const { data: allActiveEasySets, error: qsErr } = await supabase
-      .from('question_sets')
-      .select('*')
-      .eq('is_active', true)
-      .eq('difficulty', 'easy');
+    let query = supabase.from('question_sets').select('*').eq('is_active', true);
+    if (settings.question_assignment_mode === 'random_by_difficulty' && settings.selected_difficulty) {
+      query = query.eq('difficulty', settings.selected_difficulty);
+    }
+    const { data: pool, error: qsErr } = await query;
 
-    if (qsErr || !allActiveEasySets?.length) {
-      return errorResponse('No active easy question sets available.', 500);
+    if (qsErr || !pool?.length) {
+      return errorResponse('No active questions available.', 503);
     }
 
-    const langPool = allActiveEasySets.filter((s) => {
-      const langs = String(s.programming_language ?? '').toLowerCase().split(',');
-      return langs.includes(requestedLang);
-    });
-    const eligiblePool = langPool.length ? langPool : allActiveEasySets;
+    const eligiblePool = pool.filter(
+      (s) =>
+        /^SET_[A-J]$/.test(String(s.code ?? '')) ||
+        String(s.programming_language ?? '')
+          .toLowerCase()
+          .split(',')
+          .map((x) => x.trim())
+          .includes(requestedLang),
+    );
+    if (!eligiblePool.length) {
+      return errorResponse('No active questions for this language.', 503);
+    }
 
     let chosenSet = eligiblePool[Math.floor(Math.random() * eligiblePool.length)];
     if (settings.question_assignment_mode === 'same' && settings.selected_question_set_id) {
       const matched = eligiblePool.find((s) => s.id === settings.selected_question_set_id);
       if (matched) chosenSet = matched;
+      else return errorResponse('Selected set is unavailable for this language.', 503);
     }
 
     const { data: questions, error: qErr } = await supabase
@@ -106,26 +113,34 @@ Deno.serve(async (req) => {
       .update({ preferred_language: requestedLang })
       .eq('id', participant.id);
 
-    const { data: newAttempt, error: attErr } = await supabase
+    const baseAttemptInsert = {
+      event_id: participant.event_id,
+      participant_id: participant.id,
+      question_set_id: chosenSet.id,
+      attempt_number: attemptNumber,
+      status: 'in_progress',
+      current_round: 1,
+      instructions_accepted: true,
+      selected_language: requestedLang,
+      language_locked: true,
+      language_selected_at: now.toISOString(),
+      started_at: now.toISOString(),
+      deadline_at: deadline.toISOString(),
+    };
+    let { data: newAttempt, error: attErr } = await supabase
       .from('participant_attempts')
       .insert({
-        event_id: participant.event_id,
-        participant_id: participant.id,
-        question_set_id: chosenSet.id,
+        ...baseAttemptInsert,
         question_set_code: chosenSet.code,
         question_set_name: chosenSet.name,
-        attempt_number: attemptNumber,
-        status: 'in_progress',
-        current_round: 1,
-        instructions_accepted: true,
-        selected_language: requestedLang,
-        language_locked: true,
-        language_selected_at: now.toISOString(),
-        started_at: now.toISOString(),
-        deadline_at: deadline.toISOString(),
       })
       .select()
       .single();
+    if (attErr && /question_set_(code|name)/i.test(attErr.message)) {
+      const retry = await supabase.from('participant_attempts').insert(baseAttemptInsert).select().single();
+      newAttempt = retry.data;
+      attErr = retry.error;
+    }
 
     if (attErr || !newAttempt) {
       return errorResponse(attErr?.message ?? 'Failed to start attempt.', 500);

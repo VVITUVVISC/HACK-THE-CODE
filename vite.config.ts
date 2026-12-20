@@ -4,13 +4,6 @@ import { defineConfig, loadEnv } from 'vite';
 import { localApiPlugin } from './server/localApiPlugin';
 
 export default defineConfig(({ command, mode }) => {
-  if (command === 'serve' && !process.env.VITEST) {
-    const keys = ['PISTON_URL', 'JUDGE0_URL', 'JUDGE0_API_KEY'];
-    const env = loadEnv(mode, __dirname, keys);
-    for (const key of keys) {
-      if (env[key]) process.env[key] ??= env[key];
-    }
-  }
   const define: Record<string, string> = {};
   if (command === 'build') {
     const env = loadEnv(mode, __dirname, 'VITE_');
@@ -42,7 +35,7 @@ export default defineConfig(({ command, mode }) => {
       // Local dev API middleware runs ONLY in dev server, never bundled into dist/
       command === 'serve' && !process.env.VITEST ? localApiPlugin(path.resolve(__dirname)) : null,
     ].filter(Boolean),
-    server: process.env.VITEST ? {} : { fs: { deny: ["**/.env", "**/.env.*", "**/*.{crt,pem}", "**/.git/**", "**/.local-dev-db.json", "**/supabase/**", "**/server/**", "**/scripts/**", "**/*.zip"] } },
+    server: process.env.VITEST ? {} : { fs: { deny: ["**/.env", "**/.env.*", "**/*.{crt,pem}", "**/.git/**", "**/.local-dev-db.json", "**/supabase/**", "**/server/**", "**/scripts/**", "**/tests/**", "**/*.zip"] } },
     build: {
       outDir: 'dist',
       sourcemap: false,

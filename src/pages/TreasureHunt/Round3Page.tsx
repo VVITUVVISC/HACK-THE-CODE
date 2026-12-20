@@ -68,6 +68,7 @@ export function Round3Page() {
   const { runCode, running: pyRunning, runtimeReady, runtimeError } = usePyodideRunner(isPython);
 
   const question = state?.questions?.find((q) => q.round_number === 3);
+  const roundProgress = state?.rounds?.find((r) => r.round_number === 3);
   const clue1 = state?.clues?.find((c) => c.round_number === 1);
   const clue2 = state?.clues?.find((c) => c.round_number === 2);
 
@@ -79,10 +80,12 @@ export function Round3Page() {
   const [editorHeight, setEditorHeight] = useState<number>(340);
 
   const [remoteRunning, setRemoteRunning] = useState(false);
-  const [executionMode, setExecutionMode] = useState<'sandbox' | 'guided_validation' | null>(null);
+  const [checkedCode, setCheckedCode] = useState<string | null>(null);
   const [terminalOut, setTerminalOut] = useState<string>('');
   const [terminalErr, setTerminalErr] = useState<string | null>(null);
   const [pendingReviewMsg, setPendingReviewMsg] = useState<string | null>(null);
+  const isPendingReview =
+    Boolean(pendingReviewMsg) || roundProgress?.submission_status === 'pending_review';
 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -102,6 +105,7 @@ export function Round3Page() {
 
   const handleCodeChange = (val: string) => {
     setCode(val);
+    setCheckedCode(null);
     pendingSubmissionIdRef.current = null;
     if (draftKey) {
       sessionStorage.setItem(draftKey, val);
@@ -118,27 +122,27 @@ export function Round3Page() {
       return;
     }
 
+    setCheckedCode(null);
     setRemoteRunning(true);
-    setTerminalOut(`Validating and running ${LABEL_BY_LANG[lang]}...`);
+    setTerminalOut(`Checking ${LABEL_BY_LANG[lang]}...`);
     try {
       const res = await apiClient.executeCode(lang, code);
-      if (res.mode) setExecutionMode(res.mode);
       if (res.status === 'unconfigured') {
         setTerminalOut('');
         setTerminalErr(
-          res.message ||
-            `Sandbox compiler unavailable: Set PISTON_URL or JUDGE0_URL on the backend to compile ${LABEL_BY_LANG[lang]}.`,
+          res.message || 'Guided validation unavailable. Please contact an organizer.',
         );
       } else if (res.status === 'ok') {
+        setCheckedCode(code);
         setTerminalOut(res.stdout || '(no stdout)');
-        setTerminalErr(null);
+        setTerminalErr(res.stderr || res.compiler_output || null);
       } else {
         setTerminalOut(res.stdout || '');
-        setTerminalErr(res.compiler_output || res.stderr || res.message || 'Execution failed.');
+        setTerminalErr(res.message || res.stderr || res.compiler_output || 'Validation failed.');
       }
     } catch (err) {
       setTerminalOut('');
-      setTerminalErr(err instanceof Error ? err.message : 'Unable to reach code execution service.');
+      setTerminalErr(err instanceof Error ? err.message : 'Unable to reach code validation service.');
     } finally {
       setRemoteRunning(false);
     }
@@ -147,6 +151,7 @@ export function Round3Page() {
   const handleResetCode = () => {
     if (question?.initial_code) {
       setCode(question.initial_code);
+      setCheckedCode(null);
       if (draftKey) sessionStorage.removeItem(draftKey);
       pendingSubmissionIdRef.current = null;
       setTerminalOut('');
@@ -164,8 +169,16 @@ export function Round3Page() {
       setSubmitError('Code editor cannot be empty.');
       return;
     }
+    if (!isPython && !isPendingReview && checkedCode !== code) {
+      setSubmitError('Use Check Fix on this code before submitting.');
+      return;
+    }
     if (!treasureWord.trim()) {
-      setSubmitError('Run your repaired code and enter the Secret Treasure Word before submitting.');
+      setSubmitError(
+        isPython
+          ? 'Run your repaired code and enter the Secret Treasure Word before submitting.'
+          : 'Check your repair and enter the Secret Treasure Word before submitting.',
+      );
       return;
     }
     if (!pendingSubmissionIdRef.current) {
@@ -184,7 +197,6 @@ export function Round3Page() {
     try {
       const res = await apiClient.submitFinalCode(code, treasureWord.trim(), submissionId);
       setTestResults(res.test_results ?? []);
-      if (res.mode) setExecutionMode(res.mode);
       if (res.stdout !== undefined) setTerminalOut(res.stdout || '(no stdout)');
       await refreshState();
       setConfirmOpen(false);
@@ -289,7 +301,16 @@ export function Round3Page() {
                   <ol className="mt-1.5 list-inside list-decimal space-y-1">
                     <li>Locate the line from Clue 01 and repair the bug using Clue 02.</li>
                     <li>
-                      Use <span className="text-[#FFAB69]">Run Code</span> freely to test output before submitting.
+                      {isPython ? (
+                        <>
+                          Use <span className="text-[#FFAB69]">Run Code</span> freely to test output before submitting.
+                        </>
+                      ) : (
+                        <>
+                          Change only the faulty line. <span className="text-[#FFAB69]">Check Fix</span> compares your
+                          solution with the approved repair and calculates the puzzle result without compiling.
+                        </>
+                      )}
                     </li>
                     <li>Enter the exact Secret Treasure Word printed by the repaired code.</li>
                     <li>Review carefully before confirming — one wrong official submission ends the hunt.</li>
@@ -311,11 +332,7 @@ export function Round3Page() {
                         {runtimeError ? 'Pyodide offline' : runtimeReady ? 'Python Ready' : 'Loading Python...'}
                       </span>
                     ) : (
-                      <span className="text-[#FFAB69]">
-                        {executionMode === 'guided_validation'
-                          ? `${LABEL_BY_LANG[lang]} Guided Validation Mode`
-                          : `${LABEL_BY_LANG[lang]} Runner`}
-                      </span>
+                      <span className="text-[#FFAB69]">{LABEL_BY_LANG[lang]} Guided Validation</span>
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -340,7 +357,15 @@ export function Round3Page() {
                       disabled={isRunningPreview || submitting}
                     >
                       <Play className="h-3.5 w-3.5 fill-current" />
-                      <span>{isRunningPreview ? 'Running...' : 'Run Code'}</span>
+                      <span>
+                        {isRunningPreview
+                          ? isPython
+                            ? 'Running...'
+                            : 'Checking...'
+                          : isPython
+                            ? 'Run Code'
+                            : 'Check Fix'}
+                      </span>
                     </PixelButton>
                   </div>
                 </div>
@@ -375,16 +400,16 @@ export function Round3Page() {
                     <Terminal className="h-4 w-4 text-[#FF8239]" />
                     <span>TERMINAL OUTPUT</span>
                   </div>
-                  {executionMode === 'guided_validation' && (
+                  {!isPython && (
                     <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/45 bg-amber-400/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300">
                       <ShieldCheck className="h-3 w-3" />
-                      Guided Validation Mode (Single-Line Verifier)
+                      Guided puzzle result
                     </span>
                   )}
                 </div>
 
                 <pre className="max-h-36 overflow-auto rounded-xl border border-[rgba(255,130,57,0.22)] bg-[#09090A] p-3.5 font-mono text-sm text-[#FFF4EA]">
-                  {terminalOut || `# Click "Run Code" to test your ${LABEL_BY_LANG[lang]} solution...`}
+                  {terminalOut || `# Click "${isPython ? 'Run Code' : 'Check Fix'}" to test your ${LABEL_BY_LANG[lang]} solution...`}
                 </pre>
 
                 {terminalErr && (
@@ -411,15 +436,18 @@ export function Round3Page() {
                   </div>
                 )}
 
-                {pendingReviewMsg && (
+                {(pendingReviewMsg || roundProgress?.submission_status === 'pending_review') && (
                   <div className="flex items-start gap-2.5 rounded-xl border border-amber-400/60 bg-amber-400/12 p-3 text-xs text-amber-200">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-                    <span>{pendingReviewMsg}</span>
+                    <span>
+                      {pendingReviewMsg ??
+                        'Your previous official submission snapshot was preserved without penalty after a compiler interruption. Click Submit Final Answer to retry grading your saved snapshot.'}
+                    </span>
                   </div>
                 )}
 
                 <form onSubmit={handleOpenConfirm} className="space-y-3 border-t border-[rgba(255,130,57,0.2)] pt-4">
-                  <SingleAttemptWarningBanner />
+                  <SingleAttemptWarningBanner previewLabel={isPython ? 'Run Code' : 'Check Fix'} />
 
                   <div className="flex flex-col gap-3 sm:flex-row">
                     <div className="relative flex-1">

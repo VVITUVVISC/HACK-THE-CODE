@@ -5,14 +5,24 @@ import { PixelButton } from '../common/PixelButton';
 export const SINGLE_ATTEMPT_RULE_TEXT =
   'One wrong submission ends your hunt. Check your answer carefully. Run Code and Hint do not count as submissions.';
 
-export function SingleAttemptWarningBanner({ className = '' }: { className?: string }) {
+export function SingleAttemptWarningBanner({
+  className = '',
+  previewLabel = 'Run Code',
+}: {
+  className?: string;
+  previewLabel?: string;
+}) {
+  const text =
+    previewLabel === 'Run Code'
+      ? SINGLE_ATTEMPT_RULE_TEXT
+      : `One wrong submission ends your hunt. Check your answer carefully. ${previewLabel} and Hint do not count as submissions.`;
   return (
     <div
       className={`flex items-start gap-2.5 rounded-xl border border-[#FF5757]/45 bg-[#FF5757]/10 px-4 py-2.5 text-xs text-[#FFD7D7] ${className}`}
       role="note"
     >
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#FF5757]" />
-      <span className="leading-relaxed">{SINGLE_ATTEMPT_RULE_TEXT}</span>
+      <span className="leading-relaxed">{text}</span>
     </div>
   );
 }

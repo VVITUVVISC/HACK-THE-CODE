@@ -27,6 +27,9 @@ enable_signup = false
 [functions.register-participant]
 verify_jwt = false
 
+[functions.select-language]
+verify_jwt = false
+
 [functions.start-attempt]
 verify_jwt = false
 
@@ -37,6 +40,9 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.use-hint]
+verify_jwt = false
+
+[functions.execute-code]
 verify_jwt = false
 
 [functions.submit-final-code]

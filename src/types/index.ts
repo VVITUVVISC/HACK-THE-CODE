@@ -147,8 +147,6 @@ export interface PublicQuestion {
     badge?: string;
     operator_label?: string;
     second_label?: string;
-    operator_placeholder?: string;
-    second_placeholder?: string;
   };
   answer_type: 'number' | 'text' | 'multiple_choice' | 'dual' | 'code';
   hint_enabled: boolean;
@@ -161,7 +159,7 @@ export interface PublicQuestion {
 export interface CodeExecutionResult {
   configured: boolean;
   mode?: 'sandbox' | 'guided_validation';
-  status: 'ok' | 'compile_error' | 'runtime_error' | 'timeout' | 'unconfigured' | 'service_error';
+  status: 'ok' | 'validation_error' | 'compile_error' | 'runtime_error' | 'timeout' | 'unconfigured' | 'service_error';
   stdout: string;
   stderr: string;
   compiler_output?: string;

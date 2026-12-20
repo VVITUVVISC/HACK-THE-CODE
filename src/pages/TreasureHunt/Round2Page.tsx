@@ -35,16 +35,16 @@ export function Round2Page() {
   const mcqOptions = question?.puzzle_payload?.options ?? [];
 
   const operatorLabel = question?.puzzle_payload?.operator_label ?? 'Operator';
-  const secondLabel = question?.puzzle_payload?.second_label ?? 'Required Remainder';
-  const operatorPlaceholder = question?.puzzle_payload?.operator_placeholder ?? 'e.g. % or Modulo';
-  const secondPlaceholder = question?.puzzle_payload?.second_placeholder ?? 'e.g. 2';
+  const secondLabel = question?.puzzle_payload?.second_label ?? 'Second Value';
+  const operatorPlaceholder = 'Enter operator';
+  const secondPlaceholder = 'Enter required value';
 
   const handleOpenConfirm = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     if (isDualMode) {
       if (!operatorInput.trim() || !remainderInput.trim()) {
-        setErrorMsg('Please enter both the operator and the required remainder before submitting.');
+        setErrorMsg('Please enter both required values before submitting.');
         setShakeKey((k) => k + 1);
         return;
       }

@@ -212,26 +212,32 @@ Deno.serve(async (req) => {
         })
         .eq('id', attempt.id);
 
-      await supabase.from('results').upsert(
+      const elimPayload = {
+        event_id: participant.event_id,
+        attempt_id: attempt.id,
+        participant_id: participant.id,
+        participant_code: participant.participant_code,
+        selected_language: attempt.selected_language ?? participant.preferred_language ?? 'python',
+        total_score: frozenScore,
+        completed_rounds: attempt.completed_rounds,
+        time_taken_seconds: elapsedSeconds,
+        incorrect_attempts: attempt.incorrect_attempts_count + 1,
+        hints_used: attempt.hints_used_count,
+        completion_status: 'eliminated',
+        eliminated_round: roundNumber,
+        elimination_reason: reasonCode,
+        finalized_at: serverReceivedAt.toISOString(),
+      };
+      const { error: elimErr } = await supabase.from('results').upsert(
         {
-          event_id: participant.event_id,
-          attempt_id: attempt.id,
-          participant_id: participant.id,
-          participant_code: participant.participant_code,
-          selected_language: attempt.selected_language ?? participant.preferred_language ?? 'python',
+          ...elimPayload,
           question_set_code: attempt.question_set_code ?? null,
-          total_score: frozenScore,
-          completed_rounds: attempt.completed_rounds,
-          time_taken_seconds: elapsedSeconds,
-          incorrect_attempts: attempt.incorrect_attempts_count + 1,
-          hints_used: attempt.hints_used_count,
-          completion_status: 'eliminated',
-          eliminated_round: roundNumber,
-          elimination_reason: reasonCode,
-          finalized_at: serverReceivedAt.toISOString(),
         },
         { onConflict: 'attempt_id' },
       );
+      if (elimErr) {
+        await supabase.from('results').upsert(elimPayload, { onConflict: 'attempt_id' });
+      }
 
       return jsonResponse({
         correct: false,

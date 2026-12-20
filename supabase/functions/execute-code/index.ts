@@ -1,4 +1,4 @@
-import { runInConfiguredSandbox, type GuidedContext, type GuidedValidationSpec } from '../_shared/cJavaSandbox.ts';
+import { previewRepair } from '../_shared/guidedRepair.ts';
 import { corsHeaders, errorResponse, jsonResponse } from '../_shared/cors.ts';
 import { getAdminClient, verifyParticipantSession } from '../_shared/supabaseAdmin.ts';
 
@@ -18,6 +18,8 @@ Deno.serve(async (req) => {
     if (language !== 'c' && language !== 'java') {
       return errorResponse('Remote execution endpoint supports C and Java. Python runs in-browser.', 400);
     }
+    if (participant.is_disqualified) return errorResponse('Participant disqualified.', 403);
+    if (new TextEncoder().encode(code).length > 32768) return errorResponse('Source exceeds 32 KiB.', 400);
     if (!code.trim()) return errorResponse('Code cannot be empty.', 400);
 
     const { data: attempt } = await supabase
@@ -34,8 +36,11 @@ Deno.serve(async (req) => {
     if (attempt.deadline_at && Date.now() >= new Date(attempt.deadline_at).getTime()) {
       return errorResponse('Time has expired.', 403, { expired: true });
     }
-    if (attempt.selected_language && attempt.selected_language !== language) {
-      return errorResponse(`This attempt is locked to ${attempt.selected_language.toUpperCase()}.`, 403);
+    if ((attempt.selected_language ?? participant.preferred_language) !== language) {
+      return errorResponse(
+        `This attempt is locked to ${String(attempt.selected_language ?? participant.preferred_language).toUpperCase()}.`,
+        403,
+      );
     }
 
     const { data: rp3 } = await supabase
@@ -45,42 +50,17 @@ Deno.serve(async (req) => {
       .eq('round_number', 3)
       .single();
 
-    if (!rp3 || rp3.status === 'locked') {
+    if (!rp3 || rp3.status !== 'unlocked') {
       return errorResponse('Round 3 is still locked.', 403);
     }
 
-    const [{ data: q3 }, { data: ans3 }] = await Promise.all([
+    const [{ data: question }, { data: answer }] = await Promise.all([
       supabase.from('questions').select('initial_code, language_variants').eq('id', rp3.question_id).single(),
-      supabase
-        .from('question_answers')
-        .select('target_line_number, guided_spec, hidden_test_cases')
-        .eq('question_id', rp3.question_id)
-        .single(),
+      supabase.from('question_answers').select('expected_output, correct_answer, hidden_test_cases').eq('question_id', rp3.question_id).single(),
     ]);
+    if (!question || !answer) return errorResponse('Puzzle unavailable. Contact an organizer.', 503);
 
-    let guidedContext: GuidedContext | undefined;
-    if (q3 && ans3?.guided_spec && (ans3.guided_spec as GuidedValidationSpec)?.kind) {
-      const variants = (q3.language_variants ?? {}) as Record<string, { initial_code?: string }>;
-      const initialCode = variants[language]?.initial_code ?? q3.initial_code ?? '';
-      const hidden = (ans3.hidden_test_cases as Array<{ inputs: Record<string, unknown> }>) ?? [];
-      guidedContext = {
-        initialCode,
-        targetLineNumber: Number(ans3.target_line_number ?? 1),
-        guidedSpec: ans3.guided_spec as GuidedValidationSpec,
-        defaultInputs: hidden[0]?.inputs ?? {},
-      };
-    }
-
-    const result = await runInConfiguredSandbox({
-      language,
-      code,
-      pistonUrl: Deno.env.get('PISTON_URL') ?? undefined,
-      judge0Url: Deno.env.get('JUDGE0_URL') ?? undefined,
-      judge0ApiKey: Deno.env.get('JUDGE0_API_KEY') ?? undefined,
-      guidedContext,
-    });
-
-    return jsonResponse(result);
+    return jsonResponse(previewRepair(language, code, question, answer));
   } catch (err) {
     return errorResponse(err instanceof Error ? err.message : 'Unexpected server error', 500);
   }

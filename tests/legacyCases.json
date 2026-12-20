@@ -1,0 +1,409 @@
+[
+  {
+    "id": "SET_A",
+    "tests": [
+      {
+        "inputs": {
+          "data": "AXGBYOCZLDWD"
+        },
+        "expected_output": "GOLD"
+      },
+      {
+        "inputs": {
+          "data": "XXCXXOXXIXNN"
+        },
+        "expected_output": "COIN"
+      },
+      {
+        "inputs": {
+          "data": "AAKAAEAAYAAS"
+        },
+        "expected_output": "KEYS"
+      }
+    ]
+  },
+  {
+    "id": "SET_B",
+    "tests": [
+      {
+        "inputs": {
+          "codes": [
+            10,
+            3,
+            14,
+            7,
+            22,
+            11,
+            8,
+            19
+          ],
+          "vault": "ARXUZBQY"
+        },
+        "expected_output": "RUBY"
+      },
+      {
+        "inputs": {
+          "codes": [
+            5,
+            2,
+            9,
+            4,
+            13,
+            6,
+            17,
+            8
+          ],
+          "vault": "MXIXNXTD"
+        },
+        "expected_output": "MINT"
+      },
+      {
+        "inputs": {
+          "codes": [
+            2,
+            4,
+            1,
+            3,
+            6,
+            5,
+            7,
+            8
+          ],
+          "vault": "ZXDAWTAB"
+        },
+        "expected_output": "DATA"
+      }
+    ]
+  },
+  {
+    "id": "SET_C",
+    "tests": [
+      {
+        "inputs": {
+          "nums": [
+            4,
+            7,
+            8,
+            10,
+            12,
+            15,
+            16
+          ],
+          "letters": "JXAIVBA"
+        },
+        "expected_output": "JAVA"
+      },
+      {
+        "inputs": {
+          "nums": [
+            8,
+            16,
+            3,
+            20,
+            5,
+            24,
+            9
+          ],
+          "letters": "COXDZEB"
+        },
+        "expected_output": "CODE"
+      },
+      {
+        "inputs": {
+          "nums": [
+            1,
+            12,
+            2,
+            16,
+            3,
+            20,
+            24
+          ],
+          "letters": "XBAYZTE"
+        },
+        "expected_output": "BYTE"
+      }
+    ]
+  },
+  {
+    "id": "SET_D",
+    "tests": [
+      {
+        "inputs": {
+          "grid": "ABCNZXOYZDXYEPQR"
+        },
+        "expected_output": "NODE"
+      },
+      {
+        "inputs": {
+          "grid": "XYZRZXAXZNXYTUVW"
+        },
+        "expected_output": "RANT"
+      },
+      {
+        "inputs": {
+          "grid": "PQRLZXIXZNXYKXYZ"
+        },
+        "expected_output": "LINK"
+      }
+    ]
+  },
+  {
+    "id": "SET_E",
+    "tests": [
+      {
+        "inputs": {
+          "text": "XRBACTDS"
+        },
+        "expected_output": "STAR"
+      },
+      {
+        "inputs": {
+          "text": "AKYEMBNH"
+        },
+        "expected_output": "HBEK"
+      },
+      {
+        "inputs": {
+          "text": "ZTXLWOYV"
+        },
+        "expected_output": "VOLT"
+      }
+    ]
+  },
+  {
+    "id": "SET_F",
+    "tests": [
+      {
+        "inputs": {
+          "signals": [
+            10,
+            17,
+            14,
+            24,
+            3,
+            31,
+            38,
+            21
+          ],
+          "labels": "XLAOBCKZ"
+        },
+        "expected_output": "LOCK"
+      },
+      {
+        "inputs": {
+          "signals": [
+            17,
+            10,
+            24,
+            7,
+            31,
+            14,
+            45,
+            3
+          ],
+          "labels": "KXEAYZSZ"
+        },
+        "expected_output": "KEYS"
+      },
+      {
+        "inputs": {
+          "signals": [
+            3,
+            17,
+            7,
+            24,
+            31,
+            21,
+            38,
+            10
+          ],
+          "labels": "XCXODXEY"
+        },
+        "expected_output": "CODE"
+      }
+    ]
+  },
+  {
+    "id": "SET_G",
+    "tests": [
+      {
+        "inputs": {
+          "nums": [
+            4,
+            7,
+            9,
+            11,
+            15,
+            13,
+            21,
+            17
+          ],
+          "tags": "XAZPVEBX"
+        },
+        "expected_output": "APEX"
+      },
+      {
+        "inputs": {
+          "nums": [
+            2,
+            6,
+            3,
+            8,
+            5,
+            9,
+            19,
+            10
+          ],
+          "tags": "BZOXLZTZ"
+        },
+        "expected_output": "BOLT"
+      },
+      {
+        "inputs": {
+          "nums": [
+            1,
+            2,
+            4,
+            3,
+            6,
+            5,
+            8,
+            7
+          ],
+          "tags": "XRZUXBXY"
+        },
+        "expected_output": "RUBY"
+      }
+    ]
+  },
+  {
+    "id": "SET_H",
+    "tests": [
+      {
+        "inputs": {
+          "packets": [
+            3,
+            4,
+            3,
+            2,
+            4,
+            1,
+            5,
+            6
+          ],
+          "chars": "XSBYZNCQ"
+        },
+        "expected_output": "SYNC"
+      },
+      {
+        "inputs": {
+          "packets": [
+            2,
+            5,
+            1,
+            4,
+            2,
+            3,
+            1,
+            5
+          ],
+          "chars": "DAXTYAQZ"
+        },
+        "expected_output": "DATA"
+      },
+      {
+        "inputs": {
+          "packets": [
+            7,
+            2,
+            3,
+            1,
+            4,
+            5,
+            6,
+            5
+          ],
+          "chars": "HZEZROXQ"
+        },
+        "expected_output": "HERO"
+      }
+    ]
+  },
+  {
+    "id": "SET_I",
+    "tests": [
+      {
+        "inputs": {
+          "flags": [
+            2,
+            6,
+            1,
+            12,
+            8,
+            5,
+            3,
+            14
+          ],
+          "stream": "ZBAYOTKE"
+        },
+        "expected_output": "BYTE"
+      },
+      {
+        "inputs": {
+          "flags": [
+            4,
+            2,
+            7,
+            1,
+            13,
+            8,
+            15,
+            3
+          ],
+          "stream": "CXOZDZEK"
+        },
+        "expected_output": "CODE"
+      },
+      {
+        "inputs": {
+          "flags": [
+            1,
+            5,
+            6,
+            2,
+            7,
+            12,
+            3,
+            8
+          ],
+          "stream": "XMAZSKQZ"
+        },
+        "expected_output": "MASK"
+      }
+    ]
+  },
+  {
+    "id": "SET_J",
+    "tests": [
+      {
+        "inputs": {
+          "matrix": "ABCCOXZYXRDQWXEZ"
+        },
+        "expected_output": "CORE"
+      },
+      {
+        "inputs": {
+          "matrix": "XYZRAXXXXIXXXXNZ"
+        },
+        "expected_output": "RAIN"
+      },
+      {
+        "inputs": {
+          "matrix": "ABCTEXZZZXQZZZTZ"
+        },
+        "expected_output": "TEXT"
+      }
+    ]
+  }
+]

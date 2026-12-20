@@ -1,9 +1,4 @@
-import {
-  validateCOrJavaSubmission,
-  type GuidedContext,
-  type GuidedValidationSpec,
-  type SandboxLanguage,
-} from '../_shared/cJavaSandbox.ts';
+import { checkRepair } from '../_shared/guidedRepair.ts';
 import { validateFinalSubmission, type HiddenTestCase } from '../_shared/codeValidator.ts';
 import { corsHeaders, errorResponse, jsonResponse } from '../_shared/cors.ts';
 import { calculateAttemptScore } from '../_shared/scoring.ts';
@@ -24,6 +19,7 @@ Deno.serve(async (req) => {
     const submittedWord = String(body.treasure_word ?? '').trim();
     const submissionId = String(body.submission_id ?? crypto.randomUUID()).trim();
 
+    if (new TextEncoder().encode(submittedCode).length > 32768) return errorResponse('Source exceeds 32 KiB.', 400);
     if (!submittedCode.trim()) return errorResponse('Submitted code cannot be empty.', 400);
     if (!submittedWord) return errorResponse('Please enter the secret treasure word.', 400);
 
@@ -102,19 +98,24 @@ Deno.serve(async (req) => {
         attempt_status: 'eliminated',
       });
     }
-    if (rp.submission_status === 'reserved' && rp.submission_id !== submissionId) {
+    const recovering =
+      rp.submission_status === 'reserved' &&
+      Boolean(rp.server_received_at) &&
+      Date.now() - Date.parse(String(rp.server_received_at)) > 120000 &&
+      Boolean(rp.submitted_snapshot);
+    if (rp.submission_status === 'reserved' && !recovering && rp.submission_id !== submissionId) {
       return errorResponse('Your final submission is already being graded.', 409);
     }
 
     const snapshotToGrade =
-      rp.submission_status === 'pending_review' && rp.submitted_snapshot
+      (recovering || rp.submission_status === 'pending_review') && rp.submitted_snapshot
         ? (rp.submitted_snapshot as { code: string; treasure_word: string })
         : { code: submittedCode, treasure_word: submittedWord };
 
     const activeSubmissionId =
-      rp.submission_status === 'pending_review' && rp.submission_id ? rp.submission_id : submissionId;
+      (recovering || rp.submission_status === 'pending_review') && rp.submission_id ? rp.submission_id : submissionId;
 
-    const { data: reservedRows, error: reserveErr } = await supabase
+    const reserve = supabase
       .from('round_progress')
       .update({
         submission_id: activeSubmissionId,
@@ -123,8 +124,11 @@ Deno.serve(async (req) => {
         submitted_snapshot: snapshotToGrade,
       })
       .eq('id', rp.id)
-      .in('submission_status', ['idle', 'pending_review', 'reserved'])
-      .select();
+      .eq('submission_status', rp.submission_status);
+    if (recovering && rp.server_received_at) {
+      reserve.eq('server_received_at', rp.server_received_at);
+    }
+    const { data: reservedRows, error: reserveErr } = await reserve.select();
 
     if (reserveErr || !reservedRows?.length) {
       return errorResponse('Unable to reserve submission atomically.', 409);
@@ -145,19 +149,8 @@ Deno.serve(async (req) => {
     }
 
     const hiddenCases = (answerRow.hidden_test_cases as HiddenTestCase[]) ?? [];
-    const expectedOutput = String(answerRow.expected_output ?? answerRow.correct_answer);
+    const expectedOutput = String(answerRow.expected_output ?? answerRow.correct_answer ?? '');
     const lang = (attempt.selected_language ?? participant.preferred_language ?? 'python') as 'c' | 'java' | 'python';
-
-    let guidedContext: GuidedContext | undefined;
-    if (lang !== 'python' && answerRow.guided_spec && (answerRow.guided_spec as GuidedValidationSpec)?.kind) {
-      const variants = (question.language_variants ?? {}) as Record<string, { initial_code?: string }>;
-      guidedContext = {
-        initialCode: variants[lang]?.initial_code ?? question.initial_code ?? '',
-        targetLineNumber: Number(answerRow.target_line_number ?? 1),
-        guidedSpec: answerRow.guided_spec as GuidedValidationSpec,
-        defaultInputs: hiddenCases[0]?.inputs ?? {},
-      };
-    }
 
     let passed = false;
     let stdout = '';
@@ -166,7 +159,15 @@ Deno.serve(async (req) => {
     let testResults: Array<{ caseIndex: number; passed: boolean; actual: string; expected: string; error?: string }> = [];
     let serviceUnavailable = false;
 
-    if (lang === 'python') {
+    if (
+      !expectedOutput.trim() ||
+      !Array.isArray(hiddenCases) ||
+      !hiddenCases.length ||
+      hiddenCases.some((tc) => !tc?.inputs || typeof tc.expected_output !== 'string' || !tc.expected_output.trim())
+    ) {
+      serviceUnavailable = true;
+      errorMsg = 'Test data unavailable. Contact an organizer.';
+    } else if (lang === 'python') {
       const pyVal = validateFinalSubmission(snapshotToGrade.code, snapshotToGrade.treasure_word, expectedOutput, hiddenCases);
       passed = pyVal.passed;
       stdout = pyVal.stdout;
@@ -174,16 +175,13 @@ Deno.serve(async (req) => {
       testResults = pyVal.testResults;
       if (!passed) reasonCode = 'WRONG_PYTHON_SOLUTION';
     } else {
-      const sandboxRes = await validateCOrJavaSubmission({
-        language: lang as SandboxLanguage,
+      const sandboxRes = checkRepair({
+        language: lang,
+        question,
         submittedCode: snapshotToGrade.code,
         submittedWord: snapshotToGrade.treasure_word,
         expectedOutput,
         hiddenTestCases: hiddenCases,
-        pistonUrl: Deno.env.get('PISTON_URL') ?? undefined,
-        judge0Url: Deno.env.get('JUDGE0_URL') ?? undefined,
-        judge0ApiKey: Deno.env.get('JUDGE0_API_KEY') ?? undefined,
-        guidedContext,
       });
 
       if (sandboxRes.status === 'service_unavailable') {
@@ -276,27 +274,33 @@ Deno.serve(async (req) => {
         })
         .eq('id', attempt.id);
 
-      await supabase.from('results').upsert(
+      const failResultPayload = {
+        event_id: participant.event_id,
+        attempt_id: attempt.id,
+        participant_id: participant.id,
+        participant_code: participant.participant_code,
+        selected_language: lang,
+        total_score: frozenScore,
+        completed_rounds: attempt.completed_rounds,
+        time_taken_seconds: elapsedSeconds,
+        incorrect_attempts: attempt.incorrect_attempts_count + 1,
+        hints_used: attempt.hints_used_count,
+        completion_status: 'eliminated',
+        eliminated_round: 3,
+        elimination_reason: reasonCode,
+        finalized_at: serverReceivedAt.toISOString(),
+      };
+      const { error: failResErr } = await supabase.from('results').upsert(
         {
-          event_id: participant.event_id,
-          attempt_id: attempt.id,
-          participant_id: participant.id,
-          participant_code: participant.participant_code,
-          selected_language: lang,
+          ...failResultPayload,
           question_set_code: attempt.question_set_code ?? null,
           treasure_word: snapshotToGrade.treasure_word.toUpperCase(),
-          total_score: frozenScore,
-          completed_rounds: attempt.completed_rounds,
-          time_taken_seconds: elapsedSeconds,
-          incorrect_attempts: attempt.incorrect_attempts_count + 1,
-          hints_used: attempt.hints_used_count,
-          completion_status: 'eliminated',
-          eliminated_round: 3,
-          elimination_reason: reasonCode,
-          finalized_at: serverReceivedAt.toISOString(),
         },
         { onConflict: 'attempt_id' },
       );
+      if (failResErr) {
+        await supabase.from('results').upsert(failResultPayload, { onConflict: 'attempt_id' });
+      }
 
       return jsonResponse({
         passed: false,
@@ -358,25 +362,31 @@ Deno.serve(async (req) => {
       })
       .eq('id', attempt.id);
 
-    await supabase.from('results').upsert(
+    const passResultPayload = {
+      event_id: participant.event_id,
+      attempt_id: attempt.id,
+      participant_id: participant.id,
+      participant_code: participant.participant_code,
+      selected_language: lang,
+      total_score: finalScore,
+      completed_rounds: completedNums.length,
+      time_taken_seconds: elapsedSeconds,
+      incorrect_attempts: attempt.incorrect_attempts_count,
+      hints_used: allHints?.length ?? 0,
+      completion_status: 'completed',
+      finalized_at: serverReceivedAt.toISOString(),
+    };
+    const { error: passResErr } = await supabase.from('results').upsert(
       {
-        event_id: participant.event_id,
-        attempt_id: attempt.id,
-        participant_id: participant.id,
-        participant_code: participant.participant_code,
-        selected_language: lang,
+        ...passResultPayload,
         question_set_code: attempt.question_set_code ?? null,
         treasure_word: snapshotToGrade.treasure_word.toUpperCase(),
-        total_score: finalScore,
-        completed_rounds: completedNums.length,
-        time_taken_seconds: elapsedSeconds,
-        incorrect_attempts: attempt.incorrect_attempts_count,
-        hints_used: allHints?.length ?? 0,
-        completion_status: 'completed',
-        finalized_at: serverReceivedAt.toISOString(),
       },
       { onConflict: 'attempt_id' },
     );
+    if (passResErr) {
+      await supabase.from('results').upsert(passResultPayload, { onConflict: 'attempt_id' });
+    }
 
     return jsonResponse({
       passed: true,

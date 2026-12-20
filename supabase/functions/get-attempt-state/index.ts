@@ -1,6 +1,32 @@
 import { corsHeaders, errorResponse, jsonResponse } from '../_shared/cors.ts';
 import { getAdminClient, verifyParticipantSession } from '../_shared/supabaseAdmin.ts';
 
+function sanitizePuzzlePayload(raw: unknown): Record<string, unknown> {
+  if (!raw || typeof raw !== 'object') return {};
+  const src = raw as Record<string, unknown>;
+  const stripped = new Set([
+    'operator_placeholder',
+    'second_placeholder',
+    'placeholder',
+    'examples',
+    'example',
+    'default_value',
+    'defaults',
+    'correct_answer',
+    'answer',
+    'operator_answers',
+    'remainder_answers',
+    'hint_text',
+    'explanation',
+  ]);
+  const clean: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(src)) {
+    if (stripped.has(k)) continue;
+    clean[k] = v;
+  }
+  return clean;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'GET' && req.method !== 'POST') return errorResponse('Method not allowed', 405);
@@ -48,24 +74,27 @@ Deno.serve(async (req) => {
 
         if (expired) attempt = expired;
 
-        await supabase.from('results').upsert(
-          {
-            event_id: participant.event_id,
-            attempt_id: attempt.id,
-            participant_id: participant.id,
-            participant_code: participant.participant_code,
-            selected_language: attempt.selected_language ?? participant.preferred_language ?? 'python',
-            question_set_code: attempt.question_set_code ?? null,
-            total_score: attempt.total_score,
-            completed_rounds: attempt.completed_rounds,
-            time_taken_seconds: attempt.time_taken_seconds ?? timeTaken,
-            incorrect_attempts: attempt.incorrect_attempts_count,
-            hints_used: attempt.hints_used_count,
-            completion_status: 'time_expired',
-            finalized_at: attempt.deadline_at,
-          },
+        const baseExpiredResult = {
+          event_id: participant.event_id,
+          attempt_id: attempt.id,
+          participant_id: participant.id,
+          participant_code: participant.participant_code,
+          selected_language: attempt.selected_language ?? participant.preferred_language ?? 'python',
+          total_score: attempt.total_score,
+          completed_rounds: attempt.completed_rounds,
+          time_taken_seconds: attempt.time_taken_seconds ?? timeTaken,
+          incorrect_attempts: attempt.incorrect_attempts_count,
+          hints_used: attempt.hints_used_count,
+          completion_status: 'time_expired',
+          finalized_at: attempt.deadline_at,
+        };
+        const { error: expErr } = await supabase.from('results').upsert(
+          { ...baseExpiredResult, question_set_code: attempt.question_set_code ?? null },
           { onConflict: 'attempt_id' },
         );
+        if (expErr) {
+          await supabase.from('results').upsert(baseExpiredResult, { onConflict: 'attempt_id' });
+        }
       }
     }
 
@@ -113,11 +142,13 @@ Deno.serve(async (req) => {
 
     const activeLang = attempt.selected_language ?? participant.preferred_language ?? 'python';
     const questions = (rawQuestions ?? []).map((q) => {
+      const safePayload = sanitizePuzzlePayload(q.puzzle_payload);
       if (q.round_number === 3 && q.language_variants && typeof q.language_variants === 'object') {
         const variants = q.language_variants as Record<string, { initial_code?: string }>;
         const matched = variants[activeLang]?.initial_code;
         return {
           ...q,
+          puzzle_payload: safePayload,
           initial_code: matched ?? q.initial_code,
           programming_language: activeLang,
           language_variants: matched ? { [activeLang]: { initial_code: matched } } : undefined,
@@ -125,6 +156,7 @@ Deno.serve(async (req) => {
       }
       return {
         ...q,
+        puzzle_payload: safePayload,
         programming_language: activeLang,
         language_variants: undefined,
       };

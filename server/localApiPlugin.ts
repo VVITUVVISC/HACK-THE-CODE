@@ -3,13 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
-import {
-  runInConfiguredSandbox,
-  validateCOrJavaSubmission,
-  type GuidedContext,
-  type GuidedValidationSpec,
-  type SandboxLanguage,
-} from './cJavaSandbox';
+import { checkRepair, previewRepair } from '../supabase/functions/_shared/guidedRepair';
 import { validateRound2DualAnswer } from './round2Validator';
 import { validateFinalSubmission, type HiddenTestCase } from './safePythonEval';
 
@@ -66,6 +60,32 @@ function normalizeAnswer(val: string): string {
   return val.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
+function sanitizePuzzlePayload(raw: unknown): Record<string, unknown> {
+  if (!raw || typeof raw !== 'object') return {};
+  const src = raw as Record<string, unknown>;
+  const stripped = new Set([
+    'operator_placeholder',
+    'second_placeholder',
+    'placeholder',
+    'examples',
+    'example',
+    'default_value',
+    'defaults',
+    'correct_answer',
+    'answer',
+    'operator_answers',
+    'remainder_answers',
+    'hint_text',
+    'explanation',
+  ]);
+  const clean: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(src)) {
+    if (stripped.has(k)) continue;
+    clean[k] = v;
+  }
+  return clean;
+}
+
 interface SeedFileData {
   event: Record<string, unknown>;
   default_rules: string[];
@@ -107,7 +127,7 @@ interface SeedFileData {
       description: string;
       initial_code?: string;
       corrected_code?: string;
-      guided_spec?: GuidedValidationSpec;
+      guided_spec?: unknown;
       hint_text: string;
       expected_output: string;
       target_line_number: number;
@@ -635,6 +655,8 @@ export function localApiPlugin(rootDir: string): Plugin {
             if (language !== 'c' && language !== 'java') {
               return sendJson(res, 400, { error: 'Sandbox execution endpoint handles C and Java.' });
             }
+            if (p.is_disqualified) return sendJson(res, 403, { error: 'Participant disqualified.' });
+            if (Buffer.byteLength(code) > 32768) return sendJson(res, 400, { error: 'Source exceeds 32 KiB.' });
             if (!code.trim()) return sendJson(res, 400, { error: 'Code cannot be empty.' });
 
             const attempt = db.participant_attempts.filter((a) => a.participant_id === p.id).slice(-1)[0];
@@ -644,35 +666,21 @@ export function localApiPlugin(rootDir: string): Plugin {
             if (attempt.deadline_at && Date.now() >= new Date(String(attempt.deadline_at)).getTime()) {
               return sendJson(res, 403, { error: 'Time has expired.', expired: true });
             }
-            if (attempt.selected_language && attempt.selected_language !== language) {
-              return sendJson(res, 403, { error: `Attempt locked to ${String(attempt.selected_language).toUpperCase()}.` });
+            if ((attempt.selected_language ?? p.preferred_language) !== language) {
+              return sendJson(res, 403, {
+                error: `Attempt locked to ${String(attempt.selected_language ?? p.preferred_language).toUpperCase()}.`,
+              });
             }
             const rp3 = db.round_progress.find((r) => r.attempt_id === attempt.id && Number(r.round_number) === 3);
-            if (!rp3 || rp3.status === 'locked') {
+            if (!rp3 || rp3.status !== 'unlocked') {
               return sendJson(res, 403, { error: 'Round 3 is still locked.' });
             }
 
             const q3 = db.questions.find((q) => q.id === rp3.question_id);
             const ans3 = q3 ? db.question_answers.find((a) => a.question_id === q3.id) : null;
-            let guidedContext: GuidedContext | undefined;
-            if (ans3?.guided_spec && q3?.initial_code) {
-              const hiddenArr = (ans3.hidden_test_cases as Array<{ inputs?: Record<string, unknown> }>) ?? [];
-              guidedContext = {
-                initialCode: String(q3.initial_code),
-                targetLineNumber: Number(ans3.target_line_number ?? 1),
-                guidedSpec: ans3.guided_spec as GuidedValidationSpec,
-                defaultInputs: hiddenArr[0]?.inputs ?? undefined,
-              };
-            }
+            if (!q3 || !ans3) return sendJson(res, 503, { error: 'Puzzle unavailable.' });
 
-            const result = await runInConfiguredSandbox({
-              language: language as SandboxLanguage,
-              code,
-              pistonUrl: process.env.PISTON_URL,
-              judge0Url: process.env.JUDGE0_URL,
-              judge0ApiKey: process.env.JUDGE0_API_KEY,
-              guidedContext,
-            });
+            const result = previewRepair(language, code, q3, ans3);
             return sendJson(res, 200, result);
           }
 
@@ -868,16 +876,18 @@ export function localApiPlugin(rootDir: string): Plugin {
             const activeLang = String(attempt.selected_language ?? p.preferred_language ?? 'python');
             const questions = db.questions
               .filter((q) => accessibleIds.has(q.id))
-              .map(({ hint_text: _hiddenHint, language_variants, ...rest }) => {
+              .map(({ hint_text: _hiddenHint, language_variants, puzzle_payload, ...rest }) => {
+                const safePayload = sanitizePuzzlePayload(puzzle_payload);
                 if (Number(rest.round_number) === 3 && language_variants && typeof language_variants === 'object') {
                   const v = (language_variants as Record<string, { initial_code?: string }>)[activeLang];
                   return {
                     ...rest,
+                    puzzle_payload: safePayload,
                     initial_code: v?.initial_code ?? rest.initial_code,
                     programming_language: activeLang,
                   };
                 }
-                return { ...rest, programming_language: activeLang };
+                return { ...rest, puzzle_payload: safePayload, programming_language: activeLang };
               });
 
             const clues = db.participant_clues
@@ -1230,6 +1240,7 @@ export function localApiPlugin(rootDir: string): Plugin {
             const code = String(body.code ?? '');
             const word = String(body.treasure_word ?? '').trim();
             const submissionId = String(body.submission_id ?? crypto.randomUUID()).trim();
+            if (Buffer.byteLength(code) > 32768) return sendJson(res, 400, { error: 'Source exceeds 32 KiB.' });
             if (!code.trim()) return sendJson(res, 400, { error: 'Submitted code cannot be empty.' });
             if (!word) return sendJson(res, 400, { error: 'Please enter the secret treasure word.' });
             if (db.settings.competition_status !== 'live') {
@@ -1307,7 +1318,7 @@ export function localApiPlugin(rootDir: string): Plugin {
               | 'c'
               | 'java'
               | 'python';
-            const expectedOutput = String(ans.expected_output ?? ans.correct_answer);
+            const expectedOutput = String(ans.expected_output ?? ans.correct_answer ?? '');
             const hidden = (ans.hidden_test_cases as HiddenTestCase[]) ?? [];
 
             let passed = false;
@@ -1324,7 +1335,15 @@ export function localApiPlugin(rootDir: string): Plugin {
             }> = [];
             let serviceUnavailable = false;
 
-            if (lang === 'python') {
+            if (
+              !expectedOutput.trim() ||
+              !Array.isArray(hidden) ||
+              !hidden.length ||
+              hidden.some((tc) => !tc?.inputs || typeof tc.expected_output !== 'string' || !tc.expected_output.trim())
+            ) {
+              serviceUnavailable = true;
+              errorMsg = 'Test data unavailable. Contact an organizer.';
+            } else if (lang === 'python') {
               const pyVal = validateFinalSubmission(snapshotToGrade.code, snapshotToGrade.treasure_word, expectedOutput, hidden);
               passed = pyVal.passed;
               stdout = pyVal.stdout;
@@ -1332,25 +1351,13 @@ export function localApiPlugin(rootDir: string): Plugin {
               testResults = pyVal.testResults;
               if (!passed) reasonCode = 'WRONG_PYTHON_SOLUTION';
             } else {
-              let guidedContext: GuidedContext | undefined;
-              if (ans.guided_spec && q.initial_code) {
-                guidedContext = {
-                  initialCode: String(q.initial_code),
-                  targetLineNumber: Number(ans.target_line_number ?? 1),
-                  guidedSpec: ans.guided_spec as GuidedValidationSpec,
-                  defaultInputs: hidden[0]?.inputs ?? undefined,
-                };
-              }
-              const sandboxRes = await validateCOrJavaSubmission({
+              const sandboxRes = checkRepair({
                 language: lang,
+                question: q,
                 submittedCode: snapshotToGrade.code,
                 submittedWord: snapshotToGrade.treasure_word,
                 expectedOutput,
                 hiddenTestCases: hidden,
-                pistonUrl: process.env.PISTON_URL,
-                judge0Url: process.env.JUDGE0_URL,
-                judge0ApiKey: process.env.JUDGE0_API_KEY,
-                guidedContext,
               });
               evaluationMode = sandboxRes.mode;
               if (sandboxRes.status === 'service_unavailable') {
